@@ -2,8 +2,9 @@
 OpenAlex istemcisi (1. Üye).
 
 Kurum bazında akademisyenleri ve araştırma konularını (topics) çeker.
-API anahtarı gerekmez. Nazik havuz (polite pool) için ortam değişkeni:
-    set OPENALEX_MAILTO=ogrenci@ornek.edu.tr
+İlk 10.000 sonuç için API anahtarı gerekmez. Cursor sayfalaması için ücretsiz
+OpenAlex API anahtarı gerekir; bu istemci küçük veri çekimlerinde page sayfalaması
+kullanır. İsteğe bağlı ortam değişkenleri: OPENALEX_API_KEY ve OPENALEX_MAILTO.
 OpenAlex yazarlar için e-posta/telefon/fotoğraf döndürmez; yine de pipeline
 ayrıca gizlilik filtresinden geçirir.
 """
@@ -14,6 +15,7 @@ import logging
 import os
 import time
 import unicodedata
+from difflib import SequenceMatcher
 
 import requests
 
@@ -25,7 +27,11 @@ AUTHOR_SELECT = "id,display_name,works_count,cited_by_count,topics,last_known_in
 
 
 class OpenAlexError(Exception):
-    """OpenAlex isteği tekrar denemelerine rağmen başarısız oldu."""
+    """OpenAlex isteği başarısız oldu."""
+
+
+class OpenAlexHTTPError(OpenAlexError):
+    """Tekrar denenmesi anlamlı olmayan kalıcı bir HTTP hatası."""
 
 
 def _fold(text: str) -> str:
@@ -37,11 +43,16 @@ class OpenAlexClient:
     def __init__(self, mailto: str | None = None, timeout: int = 30, max_retries: int = 4,
                  pause: float = 0.15, session: requests.Session | None = None) -> None:
         self.mailto = mailto or os.environ.get("OPENALEX_MAILTO")
+        self.api_key = os.environ.get("OPENALEX_API_KEY")
         self.timeout = timeout
-        self.max_retries = max_retries
+        self.max_retries = max(1, int(max_retries))
         self.pause = pause
         self.session = session or requests.Session()
         self.session.headers.update({"User-Agent": "academic-expertise-network/1.0 (BTU course project)"})
+        # API anahtarını URL parametresi yerine Authorization başlığında gönder.
+        # Böylece HTTP debug loglarında anahtarın görünme riskini azaltırız.
+        if self.api_key:
+            self.session.headers.update({"Authorization": f"Bearer {self.api_key}"})
 
     # ---- düşük seviye ----
     def _get(self, path: str, params: dict) -> dict:
@@ -53,14 +64,37 @@ class OpenAlexClient:
             try:
                 resp = self.session.get(f"{BASE_URL}{path}", params=params, timeout=self.timeout)
                 if resp.status_code == 429 or resp.status_code >= 500:
-                    raise OpenAlexError(f"HTTP {resp.status_code}")
+                    retry_after = resp.headers.get("Retry-After") if hasattr(resp, "headers") else None
+                    try:
+                        wait = max(1.0, float(retry_after)) if retry_after else float(2 ** attempt)
+                    except (TypeError, ValueError):
+                        wait = float(2 ** attempt)
+                    raise OpenAlexError(f"Geçici HTTP hatası: {resp.status_code}; bekleme={wait}")
+                # 4xx (429 hariç) genellikle kalıcı istek hatasıdır.
+                if 400 <= resp.status_code < 500:
+                    detail = getattr(resp, "text", "") or ""
+                    raise OpenAlexHTTPError(
+                        f"Kalıcı HTTP hatası: {resp.status_code} ({path}) {detail[:300]}".strip()
+                    )
                 resp.raise_for_status()
                 time.sleep(self.pause)
-                return resp.json()
+                payload = resp.json()
+                if not isinstance(payload, dict):
+                    raise OpenAlexError(f"OpenAlex beklenmeyen yanıt biçimi döndürdü: {path}")
+                return payload
+            except OpenAlexHTTPError:
+                raise
             except (requests.RequestException, OpenAlexError, ValueError) as exc:
                 last_err = exc
+                # Retry-After bilgisi hata metninde varsa _get'in üstünde ayrıca
+                # ayrıştırmaya gerek kalmadan üstel geri çekilme uygulanır.
                 wait = 2 ** attempt
-                log.warning("OpenAlex isteği başarısız (%s). %ss sonra tekrar...", exc, wait)
+                if isinstance(exc, OpenAlexError) and "bekleme=" in str(exc):
+                    try:
+                        wait = float(str(exc).rsplit("bekleme=", 1)[1])
+                    except ValueError:
+                        pass
+                log.warning("OpenAlex isteği başarısız (%s). %.1fs sonra tekrar...", exc, wait)
                 time.sleep(wait)
         raise OpenAlexError(f"{path} istenemedi: {last_err}")
 
@@ -76,7 +110,22 @@ class OpenAlexClient:
             return None
         target = _fold(name)
         exact = [r for r in results if _fold(r.get("display_name", "")) == target]
-        best = max(exact or results, key=lambda r: r.get("works_count", 0))
+        if exact:
+            best = max(exact, key=lambda r: r.get("works_count", 0))
+        else:
+            # Arama sonuçlarından yalnızca adı güçlü biçimde eşleşen bir kurumu
+            # kabul et. Sadece yayın sayısı yüksek diye başka bir kurum seçilmez.
+            ranked = sorted(
+                ((SequenceMatcher(None, target, _fold(r.get("display_name", ""))).ratio(), r)
+                 for r in results if r.get("display_name") and r.get("id")),
+                key=lambda item: item[0], reverse=True,
+            )
+            if not ranked or ranked[0][0] < 0.86:
+                log.warning("Kurum adı güvenilir biçimde eşleşmedi: %s", name)
+                return None
+            best = ranked[0][1]
+        if not best.get("id"):
+            return None
         return best["id"].rsplit("/", 1)[-1], best.get("display_name", name)
 
     # ---- yazar çekme ----
@@ -87,36 +136,64 @@ class OpenAlexClient:
         Dönüş: [{"name": str, "fields": [ham alan adları], "works_count": int}, ...]
         topic_level: "topic" (ayrıntılı) | "subfield" (daha genel, graf için daha bağlantılı)
         """
+        if max_authors <= 0 or max_fields <= 0:
+            return []
+        if not institution_id or not str(institution_id).strip():
+            raise ValueError("institution_id boş olamaz.")
+        if topic_level not in {"topic", "subfield"}:
+            raise ValueError("topic_level 'topic' veya 'subfield' olmalıdır.")
+
         authors: list[dict] = []
-        cursor = "*"
-        while cursor and len(authors) < max_authors:
+        page = 1
+        # OpenAlex, 2026-12 itibarıyla cursor='*' ilk sayfasını anahtarsız
+        # verir; next_cursor ile ikinci sayfaya geçiş için ücretsiz API key
+        # ister. Bu proje her kurumdan en fazla 60 akademisyen aldığı için
+        # page tabanlı sayfalama yeterlidir ve ilk 10.000 sonuç içinde kalır.
+        while len(authors) < max_authors:
             data = self._get("/authors", {
                 "filter": f"last_known_institutions.id:{institution_id},works_count:>{min_works}",
-                "sort": "cited_by_count:desc", "per_page": 100, "cursor": cursor, "select": AUTHOR_SELECT,
+                "sort": "cited_by_count:desc", "per_page": 100, "page": page,
+                "select": AUTHOR_SELECT,
             })
-            for raw in data.get("results", []):
+            results = data.get("results", [])
+            if not isinstance(results, list) or not results:
+                break
+            for raw in results:
+                if not isinstance(raw, dict):
+                    continue
                 parsed = self._parse_author(raw, max_fields, topic_level)
                 if parsed:
                     authors.append(parsed)
                     if len(authors) >= max_authors:
                         break
-            cursor = data.get("meta", {}).get("next_cursor")
-            if not data.get("results"):
+            # Son sayfa 100 kayıttan kısaysa bir sonraki sayfaya istek gönderme.
+            if len(results) < 100:
+                break
+            page += 1
+            # 100 kayıt/sayfa ile 100. sayfa, temel sayfalamanın 10.000 kayıt sınırıdır.
+            if page > 100:
+                log.warning("OpenAlex temel sayfalama sınırına ulaşıldı (10.000 kayıt): %s", institution_id)
                 break
         return authors
 
     @staticmethod
     def _parse_author(raw: dict, max_fields: int, topic_level: str) -> dict | None:
         topics = raw.get("topics") or []
-        if not topics:
+        if not isinstance(topics, list) or not topics:
             return None
-        cs_count = sum(1 for t in topics[:5] if (t.get("field") or {}).get("display_name") == CS_FIELD_NAME)
-        if cs_count < 2:       # Bilgisayar bilimiyle yeterince ilgili değil
+
+        # Bazı yazarlarda yalnızca bir Computer Science konusu bulunabiliyor.
+        # İlk beş konuyla sınırlamak veya en az iki konu şartı koymak, geçerli
+        # araştırmacıları gereksiz yere veri setinden çıkarıyordu.
+        cs_topics = [
+            topic for topic in topics
+            if isinstance(topic, dict)
+            and (topic.get("field") or {}).get("display_name") == CS_FIELD_NAME
+        ]
+        if not cs_topics:
             return None
         fields: list[str] = []
-        for t in topics:
-            if (t.get("field") or {}).get("display_name") != CS_FIELD_NAME:
-                continue
+        for t in cs_topics:
             label = (t.get("subfield") or {}).get("display_name") if topic_level == "subfield" else t.get("display_name")
             if label and label not in fields:
                 fields.append(label)

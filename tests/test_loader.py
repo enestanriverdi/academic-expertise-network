@@ -54,6 +54,10 @@ class PrivacyTests(unittest.TestCase):
         self.assertEqual(clean["name"], "Ali Veli")
         self.assertEqual(clean["fields"], ["ML"])
 
+    def test_scrub_text_removes_image_file_names(self):
+        from scraper.privacy import scrub_text
+        self.assertEqual(scrub_text("Ayşe Yılmaz ayse.jpg"), "Ayşe Yılmaz")
+
 
 class LoaderTests(unittest.TestCase):
     def setUp(self):
@@ -78,12 +82,12 @@ class LoaderTests(unittest.TestCase):
             "bozuk satir",
         ])
         res = load_with_report(p)
-        self.assertEqual([a.id for a in res.academics], ["A1", "A5"])
-        self.assertEqual(len(res.errors), 4)
+        self.assertEqual([a.id for a in res.academics], ["A1"])
+        self.assertEqual(len(res.errors), 5)
         self.assertTrue(any("email" in w for w in res.warnings))
         self.assertIsInstance(res.academics[0].fields, set)
         report = (self.dir / "validation_report.txt").read_text(encoding="utf-8")
-        self.assertIn("HATALAR (4)", report)
+        self.assertIn("HATALAR (5)", report)
 
     def test_missing_and_broken_files(self):
         self.assertEqual(load_academics(self.dir / "yok.json"), [])
@@ -104,6 +108,18 @@ class LoaderTests(unittest.TestCase):
         self.assertEqual(res.academics[0].fields, {"Machine Learning", "Computer Vision"})
         self.assertEqual(len(res.errors), 1)
 
+    def test_loader_removes_personal_data_from_allowed_fields(self):
+        p = self._write_json([
+            {"id": "P1", "name": "Ali Veli ali@example.edu.tr", "title": "Prof. Dr.",
+             "university": "Örnek Üniversitesi", "department": "Bilgisayar Mühendisliği",
+             "fields": ["Machine Learning", "contact: ali@example.edu.tr"]}
+        ])
+        result = load_with_report(p, self.dir / "privacy_report.txt")
+        self.assertEqual(len(result.academics), 1)
+        self.assertEqual(result.academics[0].name, "Ali Veli")
+        self.assertEqual(result.academics[0].fields, {"Machine Learning"})
+        self.assertTrue(any("temizlendi" in warning for warning in result.warnings))
+
     def test_sample_dataset_is_valid(self):
         sample = Path("data/sample_academics.json")
         if sample.exists():
@@ -119,6 +135,8 @@ class CrawlerTests(unittest.TestCase):
 
     def test_split_title(self):
         self.assertEqual(split_title("Doç. Dr. Can Demir"), ("Doç. Dr.", "Can Demir"))
+        self.assertEqual(split_title("Assistant Professor Jane Doe"), ("Assistant Professor", "Jane Doe"))
+        self.assertEqual(split_title("Assoc. Prof. Dr. John Smith"), ("Assoc. Prof. Dr.", "John Smith"))
         self.assertEqual(split_title("Can Demir"), ("", "Can Demir"))
 
     def test_parse_people_ignores_pii(self):
@@ -138,13 +156,48 @@ class OpenAlexTests(unittest.TestCase):
             {"display_name": "Neural Nets", "subfield": {"display_name": "Artificial Intelligence"}, "field": field},
         ]}
 
+    def test_fetch_authors_accepts_single_cs_topic(self):
+        client = OpenAlexClient(pause=0)
+        author = self._author("Tek Konulu Araştırmacı")
+        author["topics"] = author["topics"][:1]
+        pages = [{"results": [author]}, {"results": []}]
+        with mock.patch.object(client, "_get", side_effect=pages):
+            authors = client.fetch_authors("I1", max_authors=10, topic_level="topic")
+        self.assertEqual(len(authors), 1)
+
     def test_fetch_authors_filters_non_cs(self):
         client = OpenAlexClient(pause=0)
-        pages = [{"results": [self._author("A"), self._author("B", cs=False)], "meta": {"next_cursor": None}}]
+        pages = [{"results": [self._author("A"), self._author("B", cs=False)]}, {"results": []}]
         with mock.patch.object(client, "_get", side_effect=pages):
             authors = client.fetch_authors("I1", max_authors=10, topic_level="subfield")
         self.assertEqual([a["name"] for a in authors], ["A"])
         self.assertEqual(authors[0]["fields"], ["Artificial Intelligence", "Computer Vision"])
+
+    def test_fetch_authors_uses_basic_page_pagination(self):
+        client = OpenAlexClient(pause=0)
+        # İlk sayfa tam 100 kayıt olmalı ki istemci ikinci sayfaya geçsin.
+        first_results = [self._author("A")] + [self._author(f"Non-CS-{i}", cs=False) for i in range(99)]
+        first = {"results": first_results}
+        second = {"results": [self._author("B")]}
+        with mock.patch.object(client, "_get", side_effect=[first, second]) as get:
+            authors = client.fetch_authors("I1", max_authors=10, topic_level="topic")
+        self.assertEqual([a["name"] for a in authors], ["A", "B"])
+        self.assertEqual([call.args[1]["page"] for call in get.call_args_list], [1, 2])
+
+    def test_permanent_http_error_is_not_retried(self):
+        import requests
+        from scraper.openalex_client import OpenAlexHTTPError
+
+        class Response:
+            status_code = 404
+            def raise_for_status(self):
+                raise requests.HTTPError("404")
+
+        client = OpenAlexClient(pause=0, max_retries=4)
+        with mock.patch.object(client.session, "get", return_value=Response()) as get:
+            with self.assertRaises(OpenAlexHTTPError):
+                client._get("/missing", {})
+            self.assertEqual(get.call_count, 1)
 
     def test_resolve_institution_prefers_exact(self):
         client = OpenAlexClient(pause=0)
@@ -153,8 +206,35 @@ class OpenAlexTests(unittest.TestCase):
         with mock.patch.object(client, "_get", return_value=resp):
             self.assertEqual(client.resolve_institution("Bursa Technical University")[0], "I1")
 
+    def test_resolve_institution_rejects_unrelated_high_volume_result(self):
+        client = OpenAlexClient(pause=0)
+        resp = {"results": [
+            {"id": "https://openalex.org/I9", "display_name": "Bursa City Hospital", "works_count": 999999},
+            {"id": "https://openalex.org/I1", "display_name": "Bursa Technical University Hospital", "works_count": 10},
+        ]}
+        with mock.patch.object(client, "_get", return_value=resp):
+            self.assertIsNone(client.resolve_institution("Bursa Technical University"))
+
 
 class PipelineTests(unittest.TestCase):
+    def test_corrupt_openalex_cache_is_refetched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            uni = get_universities()[0]
+            cache = tmp_path / f"openalex_{uni.slug}.json"
+            cache.write_text("{broken", encoding="utf-8")
+            args = Namespace(refresh=False, max_per_uni=10, max_fields=5, topic_level="topic")
+            client = mock.Mock()
+            client.resolve_institution.return_value = ("I123", "Bursa Technical University")
+            client.fetch_authors.return_value = [{"name": "Test User", "fields": ["Machine Learning"]}]
+            with mock.patch.object(pipeline, "RAW_DIR", tmp_path):
+                result = pipeline.collect_openalex(uni, client, args)
+            self.assertEqual(result[0]["name"], "Test User")
+            saved = json.loads(cache.read_text(encoding="utf-8"))
+            self.assertEqual(saved["institution_id"], "I123")
+            self.assertEqual(saved["records"], result)
+            client.resolve_institution.assert_called_once_with(uni.openalex_name)
+
     def test_end_to_end_with_fake_openalex(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)

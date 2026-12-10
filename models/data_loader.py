@@ -18,7 +18,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-REQUIRED_KEYS = ("id", "name", "university", "fields")
+from scraper.privacy import contains_pii, scrub_text
+
+REQUIRED_KEYS = ("id", "name", "university", "department", "fields")
 SCHEMA_KEYS = {"id", "name", "title", "university", "department", "fields"}
 CSV_FIELD_SEP = "|"
 
@@ -47,9 +49,11 @@ def _make_academic(**kwargs):
     """2. Üyenin Academic sınıfı varsa onu, yoksa yedek sınıfı kullanır."""
     try:
         from models.academic import Academic  # type: ignore
-        return Academic(**kwargs)
-    except (ImportError, TypeError):
+    except ImportError:
         return LoadedAcademic(**kwargs)
+    # Sınıf mevcutsa veri sözleşmesiyle uyumlu olması beklenir. TypeError
+    # durumunda sessizce yedek sınıfa geçmek entegrasyon hatasını gizler.
+    return Academic(**kwargs)
 
 
 def _to_field_set(value) -> set[str]:
@@ -107,25 +111,44 @@ def load_with_report(path: str | Path, report_path: str | Path | None = None) ->
         if extra:
             result.warnings.append(f"{where}: şemada olmayan/gizlilik riski taşıyan alanlar yok sayıldı: {', '.join(extra)}")
 
+        # Veri dosyası dışarıdan değiştirilmiş olsa bile kişisel iletişim ve
+        # fotoğraf bilgileri Academic nesnesine taşınmaz.
+        pii_removed = False
+        safe_text: dict[str, str] = {}
+        for key in ("id", "name", "title", "university", "department"):
+            value = record.get(key)
+            text_value = str(value).strip() if value is not None else ""
+            cleaned_value = scrub_text(text_value)
+            if cleaned_value != text_value:
+                pii_removed = True
+            safe_text[key] = cleaned_value
+
         fields = _to_field_set(record.get("fields"))
-        missing = [k for k in ("id", "name", "university") if not str(record.get(k) or "").strip()]
+        safe_fields = {scrub_text(value) for value in fields if not contains_pii(value)}
+        if safe_fields != fields:
+            pii_removed = True
+        fields = {value for value in safe_fields if value}
+        if pii_removed:
+            result.warnings.append(f"{where}: iletişim/fotoğraf niteliğindeki metinler temizlendi.")
+
+        missing = [key for key in ("id", "name", "university", "department") if not safe_text[key]]
         if not fields:
             missing.append("fields")
         if missing:
-            result.errors.append(f"{where} (id={record.get('id') or '?'}): zorunlu alan boş -> {', '.join(missing)}; atlandı.")
+            result.errors.append(
+                f"{where} (id={safe_text['id'] or '?'}): zorunlu alan boş -> {', '.join(missing)}; atlandı."
+            )
             continue
-        if record["id"] in seen_ids:
-            result.errors.append(f"{where}: tekrar eden id '{record['id']}'; atlandı.")
-            continue
-        seen_ids.add(record["id"])
 
-        department = str(record.get("department") or "").strip()
-        if not department:
-            result.warnings.append(f"{where} (id={record['id']}): department boş.")
+        record_id = safe_text["id"]
+        if record_id in seen_ids:
+            result.errors.append(f"{where}: tekrar eden id '{record_id}'; atlandı.")
+            continue
+        seen_ids.add(record_id)
 
         result.academics.append(_make_academic(
-            id=record["id"], name=record["name"], title=str(record.get("title") or ""),
-            university=record["university"], department=department, fields=fields,
+            id=record_id, name=safe_text["name"], title=safe_text["title"],
+            university=safe_text["university"], department=safe_text["department"], fields=fields,
         ))
 
     _write_report(path, result, Path(report_path) if report_path else path.parent / "validation_report.txt")

@@ -43,19 +43,46 @@ def _name_key(name: str) -> str:
 def collect_openalex(uni: University, client: OpenAlexClient, args) -> list[dict]:
     """Önbellekten ya da OpenAlex'ten bir üniversitenin ham yazar listesini döndürür."""
     cache = RAW_DIR / f"openalex_{uni.slug}.json"
-    if cache.exists() and not args.refresh:
-        return json.loads(cache.read_text(encoding="utf-8"))
+    refresh = bool(getattr(args, "refresh", False))
     inst_id = uni.openalex_id
+
+    if cache.exists() and not refresh:
+        try:
+            cached = json.loads(cache.read_text(encoding="utf-8"))
+            # Önceki sürümün liste biçimindeki önbelleği de okunabilir.
+            if isinstance(cached, list):
+                if all(isinstance(item, dict) for item in cached):
+                    log.debug("%s: eski biçimli önbellek kullanılıyor.", uni.name)
+                    return cached
+            elif isinstance(cached, dict) and cached.get("schema_version") == 1:
+                cached_records = cached.get("records")
+                cached_inst_id = cached.get("institution_id")
+                if isinstance(cached_records, list) and all(isinstance(item, dict) for item in cached_records):
+                    if not inst_id or not cached_inst_id or cached_inst_id == inst_id:
+                        log.debug("%s: önbellek kullanılıyor (%d kayıt).", uni.name, len(cached_records))
+                        return cached_records
+            log.warning("%s: önbellek biçimi geçersiz; yeniden indirilecek.", uni.name)
+        except (OSError, json.JSONDecodeError) as exc:
+            log.warning("%s: önbellek okunamadı (%s); yeniden indirilecek.", uni.name, exc)
+
     if not inst_id:
         resolved = client.resolve_institution(uni.openalex_name)
         if not resolved:
-            log.warning("%s: OpenAlex'te kurum bulunamadı.", uni.name)
+            log.warning("%s: OpenAlex'te güvenilir kurum eşleşmesi bulunamadı.", uni.name)
             return []
         inst_id = resolved[0]
-    authors = client.fetch_authors(inst_id, max_authors=args.max_per_uni, max_fields=args.max_fields,
-                                   topic_level=args.topic_level)
+
+    authors = client.fetch_authors(
+        inst_id,
+        max_authors=int(getattr(args, "max_per_uni", 60)),
+        max_fields=int(getattr(args, "max_fields", 5)),
+        topic_level=getattr(args, "topic_level", "topic"),
+    )
     RAW_DIR.mkdir(parents=True, exist_ok=True)
-    cache.write_text(json.dumps(authors, ensure_ascii=False, indent=1), encoding="utf-8")
+    payload = {"schema_version": 1, "university": uni.name, "institution_id": inst_id, "records": authors}
+    temp_cache = cache.with_suffix(cache.suffix + ".tmp")
+    temp_cache.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    temp_cache.replace(cache)
     return authors
 
 
@@ -63,12 +90,32 @@ def build_records(uni: University, oa_authors: list[dict], web_people: list[dict
     """Bir üniversite için ham verileri birleştirip normalize edilmiş kayıtlar üretir."""
     merged: dict[str, dict] = {}
     for a in oa_authors:
-        merged[_name_key(a["name"])] = {"name": a["name"], "title": "", "fields": list(a.get("fields", []))}
+        if not isinstance(a, dict) or not str(a.get("name") or "").strip():
+            continue
+        key = _name_key(str(a["name"]))
+        if not key:
+            continue
+        raw_fields = a.get("fields", [])
+        if isinstance(raw_fields, str):
+            raw_fields = [raw_fields]
+        elif not isinstance(raw_fields, (list, tuple, set)):
+            raw_fields = []
+        entry = merged.setdefault(key, {"name": str(a["name"]).strip(), "title": "", "fields": []})
+        entry["fields"].extend(str(value) for value in raw_fields if isinstance(value, str))
     for p in web_people:                      # web sayfası: unvanı tamamlar, yeni kişi ekler, alanları birleştirir
-        key = _name_key(p["name"])
-        entry = merged.setdefault(key, {"name": p["name"], "title": "", "fields": []})
+        if not isinstance(p, dict) or not str(p.get("name") or "").strip():
+            continue
+        person_name = str(p["name"]).strip()
+        key = _name_key(person_name)
+        if not key:
+            continue
+        entry = merged.setdefault(key, {"name": person_name, "title": "", "fields": []})
         entry["title"] = entry["title"] or p.get("title", "")
-        entry["fields"].extend(p.get("fields", []))
+        web_fields = p.get("fields", [])
+        if isinstance(web_fields, str):
+            web_fields = [web_fields]
+        if isinstance(web_fields, (list, tuple, set)):
+            entry["fields"].extend(str(value) for value in web_fields if isinstance(value, str))
     records = []
     for entry in merged.values():
         title, clean_name = split_title(entry["name"])
@@ -107,20 +154,29 @@ def finalize(records: list[dict]) -> tuple[list[dict], Counter]:
 
 
 def save_outputs(records: list[dict], out_dir: Path | None = None) -> None:
+    """JSON ve CSV dosyalarını geçici dosyaya yazıp güvenli biçimde değiştirir."""
     out_dir = out_dir or DATA_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "academics.json").write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
-    with open(out_dir / "academics.csv", "w", encoding="utf-8-sig", newline="") as f:
+    json_path = out_dir / "academics.json"
+    json_tmp = json_path.with_suffix(".json.tmp")
+    json_tmp.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+    json_tmp.replace(json_path)
+
+    csv_path = out_dir / "academics.csv"
+    csv_tmp = csv_path.with_suffix(".csv.tmp")
+    with open(csv_tmp, "w", encoding="utf-8-sig", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["id", "name", "title", "university", "department", "fields"])
         for r in records:
             writer.writerow([r["id"], r["name"], r["title"], r["university"], r["department"],
                              CSV_FIELD_SEP.join(r["fields"])])
+    csv_tmp.replace(csv_path)
 
 
 def write_stats(records: list[dict], per_uni_source: dict, dropped: Counter, out_dir: Path | None = None) -> dict:
-    out_dir = out_dir or DATA_DIR
     """Rapor için temizleme istatistikleri (data/cleaning_stats.json)."""
+    out_dir = out_dir or DATA_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
     uni_counts = Counter(r["university"] for r in records)
     field_counts = Counter(f for r in records for f in r["fields"])
     stats = {
@@ -138,9 +194,22 @@ def write_stats(records: list[dict], per_uni_source: dict, dropped: Counter, out
 
 
 def run(args) -> int:
+    max_per_uni = int(getattr(args, "max_per_uni", 60))
+    max_fields = int(getattr(args, "max_fields", 5))
+    limit = int(getattr(args, "limit_universities", 0))
+    if max_per_uni <= 0 or max_fields <= 0 or limit < 0:
+        log.error("--max-per-uni ve --max-fields pozitif, --limit-universities sıfır veya pozitif olmalıdır.")
+        return 2
+
     client = OpenAlexClient()
-    crawler = DepartmentCrawler() if args.use_crawler else None
-    unis = get_universities()[: args.limit_universities or None]
+    crawler = DepartmentCrawler() if getattr(args, "use_crawler", False) else None
+    unis = get_universities()[:limit or None]
+    if crawler:
+        configured = sum(bool(u.dept_url and u.selectors) for u in unis)
+        if configured == 0:
+            log.warning("--use-crawler etkin ancak universities_config.py içinde dept_url/selectors tanımlı üniversite yok. Web kazıma yapılmayacak.")
+        elif configured < len(unis):
+            log.warning("Web kazıma yalnızca %d/%d üniversite için yapılandırılmış.", configured, len(unis))
     all_records: list[dict] = []
     source_summary: dict[str, dict] = {}
 

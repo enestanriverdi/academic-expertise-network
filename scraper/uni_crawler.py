@@ -26,8 +26,18 @@ log = logging.getLogger(__name__)
 
 USER_AGENT = "academic-expertise-network/1.0 (BTU course project)"
 TITLE_RE = re.compile(
-    r"^\s*(Prof\.?\s*Dr\.?|Doç\.?\s*Dr\.?|Dr\.?\s*Öğr\.?\s*Üyesi|Dr\.?\s*Öğretim\s*Üyesi|"
-    r"Öğr\.?\s*Gör\.?\s*Dr\.?|Öğr\.?\s*Gör\.?|Arş\.?\s*Gör\.?\s*Dr\.?|Arş\.?\s*Gör\.?)\s*",
+    r"^\s*(?:"
+    r"Prof(?:essor)?\.?\s*(?:Dr\.?\s*)?|"
+    r"Assoc(?:iate)?\.?\s*Prof(?:essor)?\.?\s*(?:Dr\.?\s*)?|"
+    r"(?:Asst|Assist(?:ant)?)\.?\s*Prof(?:essor)?\.?\s*(?:Dr\.?\s*)?|"
+    r"Doç(?:ent)?\.?\s*Dr\.?\s*|"
+    r"Yrd\.?\s*Doç\.?\s*Dr\.?\s*|"
+    r"Dr\.?\s*Öğr\.?\s*Üyesi\s*|Dr\.?\s*Öğretim\s*Üyesi\s*|"
+    r"Öğr\.?\s*Gör\.?\s*Dr\.?\s*|Öğr\.?\s*Gör\.?\s*|"
+    r"Arş\.?\s*Gör\.?\s*Dr\.?\s*|Arş\.?\s*Gör\.?\s*|"
+    r"Research\s+Assistant\s*|Lecturer\s*|"
+    r"Dr\.?\s*"
+    r")",
     re.IGNORECASE,
 )
 
@@ -38,7 +48,7 @@ def split_title(full_name: str) -> tuple[str, str]:
     m = TITLE_RE.match(full_name)
     if not m:
         return "", full_name
-    return re.sub(r"\s+", " ", m.group(1)).strip(), full_name[m.end():].strip()
+    return re.sub(r"\s+", " ", m.group(0)).strip(), full_name[m.end():].strip()
 
 
 def parse_people(html: str, selectors: dict[str, str]) -> list[dict]:
@@ -65,9 +75,10 @@ def parse_people(html: str, selectors: dict[str, str]) -> list[dict]:
                 title = scrub_text(t_el.get_text(" ", strip=True))
         fields: list[str] = []
         if selectors.get("fields"):
-            f_el = card.select_one(selectors["fields"])
-            if f_el:
-                fields = [f_el.get_text(" ", strip=True)]
+            for f_el in card.select(selectors["fields"]):
+                field_text = scrub_text(f_el.get_text(" ", strip=True))
+                if field_text and not contains_pii(field_text):
+                    fields.append(field_text)
         if name and len(name) >= 3:
             people.append({"name": name, "title": title, "fields": fields})
     return people
@@ -77,7 +88,7 @@ class DepartmentCrawler:
     def __init__(self, delay: float = 1.5, timeout: int = 20) -> None:
         self.delay = delay
         self.timeout = timeout
-        self._robots: dict[str, RobotFileParser | None] = {}
+        self._robots: dict[str, RobotFileParser | bool] = {}
 
     def allowed(self, url: str) -> bool:
         parsed = urlparse(url)
@@ -86,12 +97,19 @@ class DepartmentCrawler:
             rp = RobotFileParser()
             try:
                 resp = requests.get(f"{origin}/robots.txt", timeout=self.timeout, headers={"User-Agent": USER_AGENT})
-                rp.parse(resp.text.splitlines() if resp.ok else [])
+                if resp.status_code >= 400 and resp.status_code != 404:
+                    raise requests.RequestException(f"robots.txt HTTP {resp.status_code}")
+                # 404, robots.txt dosyasının bulunmadığı anlamına gelir; izin
+                # kuralları boş kabul edilir.
+                rp.parse(resp.text.splitlines() if resp.status_code != 404 else [])
                 self._robots[origin] = rp
-            except requests.RequestException:
-                self._robots[origin] = None      # okunamadı -> kısıtlama yok varsay
+            except requests.RequestException as exc:
+                # robots.txt okunamıyorsa otomatik olarak izin var varsayma.
+                # Ağ hatası geçiciyse güvenli tarafta kalıp taramayı durdur.
+                log.warning("%s robots.txt okunamadı; tarama güvenlik nedeniyle atlandı: %s", origin, exc)
+                self._robots[origin] = False
         rp = self._robots[origin]
-        return True if rp is None else rp.can_fetch(USER_AGENT, url)
+        return bool(rp and rp.can_fetch(USER_AGENT, url))
 
     def fetch_static(self, url: str) -> str:
         resp = requests.get(url, timeout=self.timeout, headers={"User-Agent": USER_AGENT})
@@ -120,6 +138,7 @@ class DepartmentCrawler:
     def crawl(self, uni: University) -> list[dict]:
         """Üniversitenin bölüm sayfasından kişi listesi çeker; hata olursa [] döner."""
         if not uni.dept_url or not uni.selectors:
+            log.debug("%s: bölüm sayfası/selector yapılandırması yok; web kaynağı atlandı.", uni.name)
             return []
         try:
             if not self.allowed(uni.dept_url):

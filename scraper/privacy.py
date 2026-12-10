@@ -23,9 +23,12 @@ def contains_pii(text: str) -> bool:
 
 
 def scrub_text(text: str) -> str:
-    """Metindeki e-posta/telefon parçalarını silip boşlukları düzeltir."""
+    """Metindeki e-posta, telefon ve görsel bağlantılarını temizler."""
     text = EMAIL_RE.sub("", text)
     text = PHONE_RE.sub("", text)
+    # Fotoğraf URL'leri/isimleri veri setine hiçbir metin alanından sızmamalı.
+    text = re.sub(r"https?://\S+\.(?:jpe?g|png|gif|webp|bmp|svg)(?:\?\S*)?", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b[\w.-]+\.(?:jpe?g|png|gif|webp|bmp|svg)\b", "", text, flags=re.IGNORECASE)
     return re.sub(r"\s{2,}", " ", text).strip(" ,;-")
 
 
