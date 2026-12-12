@@ -194,6 +194,12 @@ class TestRecommendAdvisors(unittest.TestCase):
         self.assertEqual(cevap["query_fields"], ["Computer Vision", "Machine Learning"])
         self.assertGreater(len(cevap["results"]), 0)
         self.assertLessEqual(len(cevap["results"]), 5)
+        # Next.js her öneride academic, score ve matched_fields bekliyor
+        ilk = cevap["results"][0]
+        self.assertIn("name", ilk["academic"])
+        self.assertIn("university", ilk["academic"])
+        self.assertGreater(ilk["score"], 0)
+        self.assertIsInstance(ilk["matched_fields"], list)
 
     def test_bos_alan(self):
         cevap = server.advisors(fields="", top_n=5)

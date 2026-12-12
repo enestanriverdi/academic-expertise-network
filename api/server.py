@@ -279,8 +279,16 @@ def rare_fields(max_count: int = 2) -> dict[str, Any]:
 @app.get("/api/queries/recommend-advisors")
 def advisors(fields: str = "", top_n: int = 10) -> dict[str, Any]:
     field_set = {f.strip() for f in fields.split(",") if f.strip()}
-    res = _call_smart(recommend_advisors, fields=field_set, top_k=top_n, similarity_fn=similarity_fn)
-    return {"query_fields": sorted(list(field_set)), "mode": advisor_mode, "results": res}
+    recommendations = recommend_advisors(academics, field_set, top_k=top_n, similarity_fn=similarity_fn)
+    # Next.js her öneride academic, score ve matched_fields alanlarını okuyor
+    results = []
+    for ac, score in recommendations:
+        results.append({
+            "academic": _ac_to_dict(ac),
+            "score": score,
+            "matched_fields": sorted(ac.fields & field_set),
+        })
+    return {"query_fields": sorted(list(field_set)), "mode": advisor_mode, "results": results}
 
 
 @app.get("/api/network")
