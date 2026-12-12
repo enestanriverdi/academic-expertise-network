@@ -54,6 +54,21 @@ npm run dev
 
 Arayüz `http://localhost:3000` adresinde açılır, veriyi `http://localhost:8000` adresindeki API'den alır.
 
+| Sayfa | İçerik |
+|---|---|
+| `/` | Genel arama, topluluk haritası, en çok çalışılan alanlar |
+| `/ag` | Bir üniversitenin etkileşimli benzerlik ağı |
+| `/topluluklar` | Louvain toplulukları ve bağlantılı bileşenler |
+| `/akademisyenler` | Akademisyen dizini, filtreler, CSV indirme |
+| `/akademisyen?id=...` | Profil ve benzer akademisyenler |
+| `/alanlar` | Alanlar, o alanda çalışanlar, nadir alanlar |
+| `/universiteler` | Öne çıkan alanlar, benzer üniversiteler, olası iş birlikleri |
+| `/danisman` | İlgi alanlarına göre danışman önerisi |
+| `/yol` | İki akademisyen arasındaki en kısa yol (BFS) |
+| `/performans` | O(N²) ve inverted index karşılaştırması |
+
+Ortak renk ve bileşenler `frontend/app/globals.css` ile `frontend/components/` içindedir.
+
 ## API endpoint'leri
 
 Tüm endpoint'ler `GET` isteğidir ve `api/server.py` içindedir.
