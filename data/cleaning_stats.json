@@ -1,0 +1,272 @@
+{
+  "toplam_akademisyen": 2217,
+  "universite_sayisi": 39,
+  "benzersiz_alan_sayisi": 223,
+  "ortalama_alan_sayisi": 2.25,
+  "universite_basina_kisi": {
+    "Akdeniz Üniversitesi": 60,
+    "Anadolu Üniversitesi": 60,
+    "Ankara Üniversitesi": 60,
+    "Atatürk Üniversitesi": 60,
+    "Atılım Üniversitesi": 60,
+    "Bilkent Üniversitesi": 60,
+    "Boğaziçi Üniversitesi": 60,
+    "Dokuz Eylül Üniversitesi": 60,
+    "Ege Üniversitesi": 60,
+    "Erciyes Üniversitesi": 60,
+    "Eskişehir Osmangazi Üniversitesi": 60,
+    "Eskişehir Teknik Üniversitesi": 60,
+    "Fırat Üniversitesi": 60,
+    "Gazi Üniversitesi": 60,
+    "Gebze Teknik Üniversitesi": 60,
+    "Hacettepe Üniversitesi": 60,
+    "Karadeniz Teknik Üniversitesi": 60,
+    "Kocaeli Üniversitesi": 60,
+    "Koç Üniversitesi": 60,
+    "Marmara Üniversitesi": 60,
+    "Pamukkale Üniversitesi": 60,
+    "Sabancı Üniversitesi": 60,
+    "Sakarya Üniversitesi": 60,
+    "Selçuk Üniversitesi": 60,
+    "TOBB Ekonomi ve Teknoloji Üniversitesi": 60,
+    "Trakya Üniversitesi": 60,
+    "Yıldız Teknik Üniversitesi": 60,
+    "Çukurova Üniversitesi": 60,
+    "Özyeğin Üniversitesi": 60,
+    "İstanbul Teknik Üniversitesi": 60,
+    "İstanbul Üniversitesi-Cerrahpaşa": 60,
+    "İzmir Yüksek Teknoloji Enstitüsü": 60,
+    "Ankara Yıldırım Beyazıt Üniversitesi": 59,
+    "Başkent Üniversitesi": 59,
+    "Düzce Üniversitesi": 59,
+    "Çankaya Üniversitesi": 51,
+    "Abdullah Gül Üniversitesi": 49,
+    "Bursa Teknik Üniversitesi": 10,
+    "Orta Doğu Teknik Üniversitesi": 10
+  },
+  "en_sik_20_alan": {
+    "Advanced Neural Network Applications": 269,
+    "Metaheuristic Optimization Algorithms Research": 246,
+    "Educational Technology and E-Learning": 153,
+    "Medical Image Segmentation Techniques": 113,
+    "Data Mining and Machine Learning Applications": 95,
+    "AI in Cancer Detection": 92,
+    "Topic Modeling": 89,
+    "Neural Networks and Applications": 89,
+    "Fuzzy Logic and Control Systems": 84,
+    "Energy Efficient Wireless Sensor Networks": 75,
+    "Remote-Sensing Image Classification": 75,
+    "Image Retrieval and Classification Techniques": 73,
+    "Network Security and Intrusion Detection": 65,
+    "Software Engineering Techniques and Practices": 64,
+    "Sentiment Analysis and Opinion Mining": 59,
+    "Natural Language Processing Techniques": 58,
+    "Network Traffic and Congestion Control": 51,
+    "Face and Expression Recognition": 50,
+    "Software Engineering Research": 48,
+    "Speech and Audio Processing": 47
+  },
+  "kaynak_ozeti": {
+    "Bursa Teknik Üniversitesi": {
+      "openalex": 10,
+      "web": 0,
+      "kayit": 10
+    },
+    "Orta Doğu Teknik Üniversitesi": {
+      "openalex": 10,
+      "web": 0,
+      "kayit": 10
+    },
+    "Boğaziçi Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "İstanbul Teknik Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Bilkent Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Hacettepe Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Ege Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Koç Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Sabancı Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Yıldız Teknik Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Gebze Teknik Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "İzmir Yüksek Teknoloji Enstitüsü": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Marmara Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Dokuz Eylül Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Ankara Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Gazi Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Karadeniz Teknik Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Atatürk Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Selçuk Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Erciyes Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Fırat Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Pamukkale Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Sakarya Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Kocaeli Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Akdeniz Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Çukurova Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Eskişehir Teknik Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Eskişehir Osmangazi Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Anadolu Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Uludağ Üniversitesi": {
+      "openalex": 0,
+      "web": 0,
+      "kayit": 0
+    },
+    "TOBB Ekonomi ve Teknoloji Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Başkent Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 59
+    },
+    "Özyeğin Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Atılım Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Çankaya Üniversitesi": {
+      "openalex": 51,
+      "web": 0,
+      "kayit": 51
+    },
+    "İstanbul Üniversitesi-Cerrahpaşa": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Trakya Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 60
+    },
+    "Abdullah Gül Üniversitesi": {
+      "openalex": 49,
+      "web": 0,
+      "kayit": 49
+    },
+    "Ankara Yıldırım Beyazıt Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 59
+    },
+    "Düzce Üniversitesi": {
+      "openalex": 60,
+      "web": 0,
+      "kayit": 59
+    }
+  },
+  "eleme_istatistikleri": {}
+}
