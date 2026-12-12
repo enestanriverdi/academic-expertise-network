@@ -51,6 +51,17 @@ ac_by_id = {ac.id: ac for ac in academics}
 all_universities = sorted({ac.university for ac in academics if ac.university})
 all_fields = sorted({f for ac in academics for f in ac.fields})
 
+# Alan hiyerarşisi varsa danışman önerisinde kullanılır, yoksa Jaccard'a düşülür
+similarity_fn = None
+advisor_mode = "jaccard"
+try:
+    from analytics.bonus_analytics import DEFAULT_HIERARCHY, FieldHierarchy
+
+    similarity_fn = FieldHierarchy(DEFAULT_HIERARCHY).hierarchical_similarity
+    advisor_mode = "hierarchy"
+except ImportError:
+    pass
+
 
 def _serialize(obj: Any) -> Any:
     if obj is None or isinstance(obj, (str, int, float, bool)):
@@ -268,8 +279,8 @@ def rare_fields(max_count: int = 2) -> dict[str, Any]:
 @app.get("/api/queries/recommend-advisors")
 def advisors(fields: str = "", top_n: int = 10) -> dict[str, Any]:
     field_set = {f.strip() for f in fields.split(",") if f.strip()}
-    res = _call_smart(recommend_advisors, fields=field_set, top_n=top_n)
-    return {"query_fields": sorted(list(field_set)), "results": res}
+    res = _call_smart(recommend_advisors, fields=field_set, top_k=top_n, similarity_fn=similarity_fn)
+    return {"query_fields": sorted(list(field_set)), "mode": advisor_mode, "results": res}
 
 
 @app.get("/api/network")
