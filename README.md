@@ -68,12 +68,12 @@ Tüm endpoint'ler `GET` isteğidir ve `api/server.py` içindedir.
 | `/api/queries/components` | Benzerlik grafının bağlı bileşenleri |
 | `/api/queries/similar-academics?academic_id=...&top_n=8` | Bir akademisyene en benzer kişiler (Jaccard) |
 | `/api/queries/university-top-fields?university=...&top_n=10` | Üniversitenin en çok çalışılan alanları |
-| `/api/queries/similar-universities?university=...&top_n=10` | Alan profili benzer üniversiteler |
+| `/api/queries/similar-universities?university=...&top_n=10` | Seçilen üniversiteye alan profili en benzer üniversiteler |
 | `/api/queries/collaborations?top_n=15` | Üniversiteler arası ortak alan ilişkileri |
 | `/api/queries/rare-fields?max_count=2` | Az sayıda akademisyenin çalıştığı alanlar |
 | `/api/queries/recommend-advisors?fields=...&top_n=10` | Verilen alanlara göre danışman önerisi |
 | `/api/network?university=ALL&limit=75` | Ağ görselleştirmesi için düğüm/kenar verisi |
-| `/api/benchmark?mode=single` | Performans ölçümü |
+| `/api/benchmark?mode=single` | Performans ölçümü (`mode=scaling`: sentetik ölçek testi) |
 | `/api/bonus/communities?min_size=3` | Benzerlik grafında Louvain topluluk tespiti (`summary` + `communities` döner) |
 
 ## Graf Çekirdeği
@@ -118,17 +118,13 @@ print(core_queries.top_similar_academics(graflar["similarity"], ilk_id, top_n=3)
 print(core_queries.component_summary(graflar["similarity"]))
 ```
 
-Graf çekirdeği testleri `tests/test_graph.py`, `tests/test_graph_factory.py` ve `tests/test_core_queries.py` içindedir. Tüm testleri çalıştırmak için:
-
-```bash
-python -m unittest discover -s tests -v
-```
+Graf çekirdeği testleri `tests/test_graph.py`, `tests/test_graph_factory.py` ve `tests/test_core_queries.py`, API testleri `tests/test_api.py` içindedir. Çalıştırma komutları aşağıdaki "Testler" bölümündedir.
 
 ## Testler
 
 ```bash
 python -m compileall -q scraper models tests
-python -m unittest discover -v
+python -m unittest discover -s tests -v
 ```
 
 ## Ekip sorumlulukları ve entegrasyon
