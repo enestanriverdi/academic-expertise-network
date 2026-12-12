@@ -20,7 +20,7 @@ DEFAULT_HIERARCHY: dict[str, list[str]] = {
         "Machine Learning", "Computer Vision", "Natural Language Processing",
         "Artificial Intelligence Applications", "Explainable Artificial Intelligence",
         "Ethics and Social Impacts of AI", "Multi-Agent Systems and Negotiation",
-        "Ai-Based Problem Solving and Planning", "Fuzzy Logic and Control Systems",
+        "AI-Based Problem Solving and Planning", "Fuzzy Logic and Control Systems",
     ],
     "Machine Learning": [
         "Machine Learning and Algorithms", "Machine Learning and Data Classification",
@@ -52,8 +52,8 @@ DEFAULT_HIERARCHY: dict[str, list[str]] = {
     "Computer Networks": [
         "Wireless Networks and Protocols", "Software-Defined Networks and 5G",
         "Mobile Ad Hoc Networks", "Energy Efficient Wireless Sensor Networks",
-        "Network Traffic and Congestion Control", "Iot and Edge/fog Computing",
-        "Peer-To-Peer Network Technologies",
+        "Network Traffic and Congestion Control", "IoT and Edge/Fog Computing",
+        "Peer-to-Peer Network Technologies",
     ],
     "Software Engineering": [
         "Software Engineering Research", "Software Testing and Debugging Techniques",
