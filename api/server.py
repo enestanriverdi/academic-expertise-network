@@ -317,3 +317,27 @@ def benchmark(mode: str = "single") -> dict[str, Any]:
         return {"mode": "scaling", "results": res}
     res = _call_smart(run_single_benchmark)
     return {"mode": "single", "results": res}
+
+
+# Topluluk tespiti yavaş olduğu için ilk istekte bir kez hesaplanıp burada saklanır
+topluluk_raporlari = None
+
+
+@app.get("/api/bonus/communities")
+def communities(min_size: int = Query(3, ge=1)) -> dict[str, Any]:
+    global topluluk_raporlari
+    from analytics.bonus_analytics import analyze_communities, cross_university_summary, detect_communities
+
+    if topluluk_raporlari is None:
+        bulunan_topluluklar = detect_communities(sim_graph)
+        topluluk_raporlari = analyze_communities(bulunan_topluluklar, ac_by_id, min_size=1)
+
+    secilenler = []
+    for rapor in topluluk_raporlari:
+        if rapor.size >= min_size:
+            secilenler.append(rapor)
+
+    sonuc_listesi = []
+    for rapor in secilenler:
+        sonuc_listesi.append(asdict(rapor))
+    return {"summary": cross_university_summary(secilenler), "communities": sonuc_listesi}
