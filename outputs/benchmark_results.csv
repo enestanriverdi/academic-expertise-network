@@ -1,0 +1,6 @@
+Veri Seti,Akademisyen Sayısı (N),Alan Sayısı,All-Pairs Karşılaştırma,Inverted Index Aday Çift,Benzer Çift Sayısı,All-Pairs Süre (ms),Inverted Index Süre (ms),Hızlanma Katsayısı (x),Sonuçlar Birebir Eşit mi?
+Proje Veri Seti,5,8,10,4,4,0.051,0.047,1.1,Evet
+Ölçek Testi (N=100),100,60,4950,902,902,10.98,2.38,4.61,Evet
+Ölçek Testi (N=300),300,60,44850,8320,8320,67.854,20.908,3.25,Evet
+Ölçek Testi (N=600),600,60,179700,35126,35126,296.277,123.074,2.41,Evet
+Ölçek Testi (N=1000),1000,60,499500,96192,96192,964.459,349.935,2.76,Evet
