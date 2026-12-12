@@ -1,0 +1,364 @@
+[
+  {
+    "id": "AC_001",
+    "name": "Ayşe Yılmaz",
+    "title": "Doç. Dr.",
+    "university": "Bursa Teknik Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Cloud Computing",
+      "Deep Learning"
+    ]
+  },
+  {
+    "id": "AC_002",
+    "name": "Mehmet Kaya",
+    "title": "Prof. Dr.",
+    "university": "Orta Doğu Teknik Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Natural Language Processing",
+      "Distributed Systems",
+      "Deep Learning",
+      "Bioinformatics"
+    ]
+  },
+  {
+    "id": "AC_003",
+    "name": "Can Demir",
+    "title": "Prof. Dr.",
+    "university": "Boğaziçi Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Computer Vision",
+      "Internet of Things"
+    ]
+  },
+  {
+    "id": "AC_004",
+    "name": "Zeynep Çelik",
+    "title": "Doç. Dr.",
+    "university": "İstanbul Teknik Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Software Engineering",
+      "Computer Vision"
+    ]
+  },
+  {
+    "id": "AC_005",
+    "name": "Burak Şahin",
+    "title": "Dr. Öğr. Üyesi",
+    "university": "Bilkent Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Deep Learning",
+      "Image Processing",
+      "Natural Language Processing"
+    ]
+  },
+  {
+    "id": "AC_006",
+    "name": "Elif Arslan",
+    "title": "Prof. Dr.",
+    "university": "Hacettepe Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Image Processing",
+      "Deep Learning",
+      "Cloud Computing",
+      "Embedded Systems"
+    ]
+  },
+  {
+    "id": "AC_007",
+    "name": "Emre Doğan",
+    "title": "Prof. Dr.",
+    "university": "Ege Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Human-Computer Interaction",
+      "Robotics"
+    ]
+  },
+  {
+    "id": "AC_008",
+    "name": "Selin Aydın",
+    "title": "Doç. Dr.",
+    "university": "Koç Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Robotics",
+      "Human-Computer Interaction",
+      "Natural Language Processing"
+    ]
+  },
+  {
+    "id": "AC_009",
+    "name": "Kerem Öztürk",
+    "title": "Dr. Öğr. Üyesi",
+    "university": "Sabancı Üniversitesi",
+    "department": "Bilgisayar Bilimi ve Mühendisliği",
+    "fields": [
+      "Human-Computer Interaction",
+      "Cybersecurity",
+      "Natural Language Processing"
+    ]
+  },
+  {
+    "id": "AC_010",
+    "name": "Deniz Koç",
+    "title": "Dr. Öğr. Üyesi",
+    "university": "Yıldız Teknik Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Computer Networks",
+      "Distributed Systems",
+      "Natural Language Processing",
+      "Computer Vision"
+    ]
+  },
+  {
+    "id": "AC_011",
+    "name": "Gökhan Kurt",
+    "title": "Dr. Öğr. Üyesi",
+    "university": "Gebze Teknik Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Embedded Systems",
+      "Computer Networks"
+    ]
+  },
+  {
+    "id": "AC_012",
+    "name": "Merve Özkan",
+    "title": "Doç. Dr.",
+    "university": "İzmir Yüksek Teknoloji Enstitüsü",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Human-Computer Interaction",
+      "Internet of Things",
+      "Big Data",
+      "Optimization"
+    ]
+  },
+  {
+    "id": "AC_013",
+    "name": "Onur Polat",
+    "title": "Dr. Öğr. Üyesi",
+    "university": "Marmara Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Distributed Systems",
+      "Data Mining",
+      "Software Engineering"
+    ]
+  },
+  {
+    "id": "AC_014",
+    "name": "Ceren Aksoy",
+    "title": "Prof. Dr.",
+    "university": "Dokuz Eylül Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Software Engineering",
+      "Computer Vision",
+      "Data Mining",
+      "Bioinformatics"
+    ]
+  },
+  {
+    "id": "AC_015",
+    "name": "Tolga Erdem",
+    "title": "Doç. Dr.",
+    "university": "Ankara Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Optimization",
+      "Data Mining",
+      "Computer Vision"
+    ]
+  },
+  {
+    "id": "AC_016",
+    "name": "Büşra Güneş",
+    "title": "Prof. Dr.",
+    "university": "Gazi Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Internet of Things",
+      "Cybersecurity",
+      "Big Data",
+      "Robotics"
+    ]
+  },
+  {
+    "id": "AC_017",
+    "name": "Volkan Tekin",
+    "title": "Doç. Dr.",
+    "university": "Karadeniz Teknik Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Deep Learning",
+      "Computer Vision",
+      "Human-Computer Interaction"
+    ]
+  },
+  {
+    "id": "AC_018",
+    "name": "Pınar Yıldız",
+    "title": "Dr. Öğr. Üyesi",
+    "university": "Atatürk Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Big Data",
+      "Distributed Systems",
+      "Quantum Computing"
+    ]
+  },
+  {
+    "id": "AC_019",
+    "name": "Barış Bulut",
+    "title": "Dr. Öğr. Üyesi",
+    "university": "Selçuk Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Computer Vision",
+      "Embedded Systems",
+      "Databases"
+    ]
+  },
+  {
+    "id": "AC_020",
+    "name": "Esra Karaca",
+    "title": "Doç. Dr.",
+    "university": "Erciyes Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Computer Vision",
+      "Deep Learning",
+      "Data Mining",
+      "Optimization"
+    ]
+  },
+  {
+    "id": "AC_021",
+    "name": "Murat Işık",
+    "title": "Doç. Dr.",
+    "university": "Fırat Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Cloud Computing",
+      "Distributed Systems",
+      "Machine Learning",
+      "Optimization"
+    ]
+  },
+  {
+    "id": "AC_022",
+    "name": "Derya Acar",
+    "title": "Doç. Dr.",
+    "university": "Pamukkale Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Embedded Systems",
+      "Natural Language Processing"
+    ]
+  },
+  {
+    "id": "AC_023",
+    "name": "Serkan Sönmez",
+    "title": "Doç. Dr.",
+    "university": "Sakarya Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Computer Networks",
+      "Data Mining"
+    ]
+  },
+  {
+    "id": "AC_024",
+    "name": "İpek Taş",
+    "title": "Prof. Dr.",
+    "university": "Kocaeli Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Software Engineering",
+      "Cloud Computing",
+      "Image Processing",
+      "Quantum Computing"
+    ]
+  },
+  {
+    "id": "AC_025",
+    "name": "Hakan Uçar",
+    "title": "Prof. Dr.",
+    "university": "Akdeniz Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Optimization",
+      "Cloud Computing"
+    ]
+  },
+  {
+    "id": "AC_026",
+    "name": "Yasemin Eren",
+    "title": "Dr. Öğr. Üyesi",
+    "university": "Çukurova Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Robotics",
+      "Internet of Things",
+      "Human-Computer Interaction"
+    ]
+  },
+  {
+    "id": "AC_027",
+    "name": "Okan Bayram",
+    "title": "Doç. Dr.",
+    "university": "Eskişehir Teknik Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Internet of Things",
+      "Distributed Systems",
+      "Cloud Computing",
+      "Software Engineering"
+    ]
+  },
+  {
+    "id": "AC_028",
+    "name": "Gizem Çetin",
+    "title": "Prof. Dr.",
+    "university": "Eskişehir Osmangazi Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Cybersecurity",
+      "Robotics"
+    ]
+  },
+  {
+    "id": "AC_029",
+    "name": "Cem Duman",
+    "title": "Prof. Dr.",
+    "university": "Anadolu Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Software Engineering",
+      "Machine Learning",
+      "Quantum Computing",
+      "Cybersecurity"
+    ]
+  },
+  {
+    "id": "AC_030",
+    "name": "Aylin Aslan",
+    "title": "Doç. Dr.",
+    "university": "Uludağ Üniversitesi",
+    "department": "Bilgisayar Mühendisliği",
+    "fields": [
+      "Machine Learning",
+      "Robotics",
+      "Internet of Things"
+    ]
+  }
+]

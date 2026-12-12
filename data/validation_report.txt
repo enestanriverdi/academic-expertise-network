@@ -1,0 +1,11 @@
+DOĞRULAMA RAPORU
+Tarih      : 2026-12-11 00:17:05
+Kaynak     : data/academics.json
+Toplam kayıt: 2217 | Geçerli: 2217 | Atlanan: 0 | Uyarı: 0
+Farklı üniversite sayısı: 39
+
+--- HATALAR (0) ---
+Yok
+
+--- UYARILAR (0) ---
+Yok
