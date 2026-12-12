@@ -2,9 +2,8 @@
 OpenAlex istemcisi (1. Üye).
 
 Kurum bazında akademisyenleri ve araştırma konularını (topics) çeker.
-İlk 10.000 sonuç için API anahtarı gerekmez. Cursor sayfalaması için ücretsiz
-OpenAlex API anahtarı gerekir; bu istemci küçük veri çekimlerinde page sayfalaması
-kullanır. İsteğe bağlı ortam değişkenleri: OPENALEX_API_KEY ve OPENALEX_MAILTO.
+Bu proje, en fazla ilk 10.000 sonuç içinde kalan page tabanlı sayfalama kullanır.
+İsteğe bağlı ortam değişkenleri: OPENALEX_API_KEY ve OPENALEX_MAILTO.
 OpenAlex yazarlar için e-posta/telefon/fotoğraf döndürmez; yine de pipeline
 ayrıca gizlilik filtresinden geçirir.
 """
@@ -13,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 import unicodedata
 from difflib import SequenceMatcher
@@ -42,6 +42,10 @@ def _fold(text: str) -> str:
 class OpenAlexClient:
     def __init__(self, mailto: str | None = None, timeout: int = 30, max_retries: int = 4,
                  pause: float = 0.15, session: requests.Session | None = None) -> None:
+        if timeout <= 0:
+            raise ValueError("timeout pozitif olmalıdır.")
+        if pause < 0:
+            raise ValueError("pause negatif olamaz.")
         self.mailto = mailto or os.environ.get("OPENALEX_MAILTO")
         self.api_key = os.environ.get("OPENALEX_API_KEY")
         self.timeout = timeout
@@ -66,7 +70,7 @@ class OpenAlexClient:
                 if resp.status_code == 429 or resp.status_code >= 500:
                     retry_after = resp.headers.get("Retry-After") if hasattr(resp, "headers") else None
                     try:
-                        wait = max(1.0, float(retry_after)) if retry_after else float(2 ** attempt)
+                        wait = min(60.0, max(1.0, float(retry_after))) if retry_after else float(2 ** attempt)
                     except (TypeError, ValueError):
                         wait = float(2 ** attempt)
                     raise OpenAlexError(f"Geçici HTTP hatası: {resp.status_code}; bekleme={wait}")
@@ -126,7 +130,11 @@ class OpenAlexClient:
             best = ranked[0][1]
         if not best.get("id"):
             return None
-        return best["id"].rsplit("/", 1)[-1], best.get("display_name", name)
+        institution_id = best["id"].rsplit("/", 1)[-1]
+        if not re.fullmatch(r"I\d+", institution_id):
+            log.warning("OpenAlex kurum yanıtında geçersiz ID: %r", best.get("id"))
+            return None
+        return institution_id, best.get("display_name", name)
 
     # ---- yazar çekme ----
     def fetch_authors(self, institution_id: str, max_authors: int = 60, min_works: int = 5,
@@ -138,17 +146,18 @@ class OpenAlexClient:
         """
         if max_authors <= 0 or max_fields <= 0:
             return []
-        if not institution_id or not str(institution_id).strip():
-            raise ValueError("institution_id boş olamaz.")
+        if min_works < 0:
+            raise ValueError("min_works negatif olamaz.")
+        if not re.fullmatch(r"I\d+", str(institution_id).strip()):
+            raise ValueError("institution_id OpenAlex 'I' + sayı biçiminde olmalıdır.")
         if topic_level not in {"topic", "subfield"}:
             raise ValueError("topic_level 'topic' veya 'subfield' olmalıdır.")
 
         authors: list[dict] = []
+        seen_author_ids: set[str] = set()
         page = 1
-        # OpenAlex, 2026-12 itibarıyla cursor='*' ilk sayfasını anahtarsız
-        # verir; next_cursor ile ikinci sayfaya geçiş için ücretsiz API key
-        # ister. Bu proje her kurumdan en fazla 60 akademisyen aldığı için
-        # page tabanlı sayfalama yeterlidir ve ilk 10.000 sonuç içinde kalır.
+        # Projenin ihtiyaç duyduğu kayıt sayısı için page tabanlı sayfalama
+        # yeterlidir. İstemci 100 sayfa / 10.000 sonuç sınırını aşmaz.
         while len(authors) < max_authors:
             data = self._get("/authors", {
                 "filter": f"last_known_institutions.id:{institution_id},works_count:>{min_works}",
@@ -163,6 +172,11 @@ class OpenAlexClient:
                     continue
                 parsed = self._parse_author(raw, max_fields, topic_level)
                 if parsed:
+                    author_id = parsed.get("openalex_id")
+                    if author_id and author_id in seen_author_ids:
+                        continue
+                    if author_id:
+                        seen_author_ids.add(author_id)
                     authors.append(parsed)
                     if len(authors) >= max_authors:
                         break
@@ -185,11 +199,13 @@ class OpenAlexClient:
         # Bazı yazarlarda yalnızca bir Computer Science konusu bulunabiliyor.
         # İlk beş konuyla sınırlamak veya en az iki konu şartı koymak, geçerli
         # araştırmacıları gereksiz yere veri setinden çıkarıyordu.
-        cs_topics = [
-            topic for topic in topics
-            if isinstance(topic, dict)
-            and (topic.get("field") or {}).get("display_name") == CS_FIELD_NAME
-        ]
+        cs_topics = []
+        for topic in topics:
+            if not isinstance(topic, dict):
+                continue
+            field = topic.get("field")
+            if isinstance(field, dict) and field.get("display_name") == CS_FIELD_NAME:
+                cs_topics.append(topic)
         if not cs_topics:
             return None
         fields: list[str] = []
@@ -202,4 +218,14 @@ class OpenAlexClient:
         name = (raw.get("display_name") or "").strip()
         if not name or not fields:
             return None
-        return {"name": name, "fields": fields, "works_count": raw.get("works_count", 0)}
+        author_id = raw.get("id", "")
+
+        if author_id:
+            author_id = author_id.rsplit("/", 1)[-1]
+
+        return {
+            "openalex_id": author_id or None,
+            "name": name,
+            "fields": fields,
+            "works_count": raw.get("works_count", 0),
+        }

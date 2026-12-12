@@ -1,6 +1,6 @@
-# Veri Katmanı (1. Üye) – Kullanım
+# Veri Katmanı – 1. Üye
 
-Proje kök dizininde sanal ortamı etkinleştirip bağımlılıkları kurun:
+## Kurulum
 
 ```bash
 python3 -m venv .venv
@@ -8,42 +8,63 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-OpenAlex temel sayfalama (`page=1, 2, ...`) ilk 10.000 sonuç için API anahtarı olmadan kullanılabilir. Daha yüksek günlük istek bütçesi ve 10.000 kaydın ötesinde cursor sayfalaması gerekiyorsa ücretsiz OpenAlex API anahtarı tanımlanabilir:
+OpenAlex API anahtarı ve e-posta isteğe bağlıdır:
 
 ```bash
 export OPENALEX_API_KEY="API_ANAHTARINIZ"
-export OPENALEX_MAILTO="okul-mailiniz@ornek.edu.tr"  # isteğe bağlı
+export OPENALEX_MAILTO="okul-mailiniz@ornek.edu.tr"
 ```
 
 ## Komutlar
 
 ```bash
-python -m scraper.pipeline --limit-universities 2 --max-per-uni 10 -v  # küçük deneme
-python -m scraper.pipeline                                      # yapılandırılmış 40 üniversite
-python -m scraper.pipeline --topic-level subfield               # daha genel konu etiketleri
-python -m scraper.pipeline --use-crawler                         # URL/seçicisi tanımlı siteleri de tara
-python -m scraper.pipeline --refresh                             # ham önbelleği yenile
-python -m unittest discover -v                                   # tüm mevcut testler
+python -m scraper.pipeline --check-config
+python -m scraper.pipeline --verify-openalex
+python -m scraper.pipeline --limit-universities 2 --max-per-uni 10 -v
+python -m scraper.pipeline
+python -m scraper.pipeline --topic-level subfield --min-works 3
+python -m scraper.pipeline --use-crawler
+python -m scraper.pipeline --refresh
+python -m unittest discover -v
 ```
 
-Üretilen dosyalar:
+## OpenAlex davranışı
 
-- `data/academics.json`
-- `data/academics.csv`
-- `data/validation_report.txt`
-- `data/cleaning_stats.json`
-- `data/raw/`: OpenAlex ham önbelleği (Git'e eklenmez)
+- 32 kurumun OpenAlex institution ID’si sabitlenmiştir; kalan 8 kurum `country_code:TR` filtresiyle ad üzerinden çözülür. Ad eşleşmesi güvenilir değilse kurum atlanır. `--verify-openalex` tüm 40 eşleşmeyi canlı denetler ve `data/openalex_institution_audit.json` üretir.
+- Yazarlar `last_known_institutions.id` ve minimum yayın sayısı filtresiyle alınır.
+- Yalnızca Computer Science alanına bağlı OpenAlex topic kayıtları tutulur.
+- Yazarın OpenAlex ID'si ham önbellekte korunur.
+- Sayfalama 100 kayıt/sayfa ve temel API'nin 10.000 sonuç sınırı içinde yürür.
+- 429/5xx ve ağ hatalarında tekrar deneme; kalıcı 4xx hatalarında tekrar denemeden hata üretme uygulanır.
+- Önbellek şeması, kurum ID'si ve `max_authors`, `max_fields`, `min_works`, `topic_level` sorgu ayarlarıyla doğrulanır. Parametre değişirse eski önbellek kullanılmaz.
 
-## Veri ve doğruluk notları
+## Resmî bölüm crawler'ı
 
-- `data/sample_academics.json` **kurgusal** test verisidir (30 uydurma kişi / 30 üniversite). Gerçek veri gibi raporlanmamalıdır.
-- `universities_config.py` içinde 40 üniversite adı tanımlıdır. OpenAlex kurum eşleşmesi otomatik yapılır; isim eşleşmesi yeterince güvenilir değilse yanlış kurumu seçmek yerine üniversite atlanır.
-- Şu an üniversite kayıtlarında `dept_url` ve CSS `selectors` yapılandırmaları doldurulmamıştır. Bu nedenle `--use-crawler` seçeneği açık olsa bile gerçek üniversite sayfası taraması gerçekleşmez. Her hedef üniversitenin resmi bölüm/kadro sayfası ve sayfaya özel CSS seçicileri doğrulanarak eklenmelidir.
-- OpenAlex'teki `last_known_institutions` bir araştırmacının son bilinen kurum bağlantısını gösterir; tek başına kişinin Bilgisayar Mühendisliği bölümünde görev yaptığını kanıtlamaz. Resmî bölüm sayfası verisiyle çapraz kontrol bu nedenle önemlidir.
-- OpenAlex'ten unvan ve bölüm alanı her zaman gelmediği için unvan boş kalabilir; `department` yapılandırmadaki birim adından doldurulur. Bu alan, bireysel akademisyen atamasının ayrıca doğrulandığı anlamına gelmez.
+- Statik sayfalar `requests` + BeautifulSoup ile, JavaScript sayfaları isteğe bağlı Selenium ile işlenir.
+- Her kurum için `dept_url`, `card` ve `name` seçicileri gerekir; `title` ve `fields` seçicileri isteğe bağlıdır.
+- `robots.txt` okunur ve varsa `Crawl-delay` kuralı uygulanır. 404 boş kural olarak değerlendirilir; diğer HTTP/ağ hatalarında tarama yapılmaz.
+- Selenium modunda görsellerin indirilmesi devre dışıdır. Kayıt şemasına e-posta, telefon veya fotoğraf alanı eklenmez.
+- Bu sürümde yalnızca ODTÜ sayfası yapılandırılmıştır. Kalan 39 üniversitenin resmî sayfa URL'leri ve CSS seçicileri ayrıca doğrulanmalıdır.
 
-## Veri akışı
+## Çıktı sözleşmesi
 
-OpenAlex (+ yapılandırılmışsa resmî bölüm sayfası crawler'ı) → alan normalizasyonu → gizlilik beyaz listesi → kişi tekilleştirme → JSON/CSV → `data_loader.py` doğrulaması.
+`academics.json` ve `academics.csv` şu alanları taşır:
 
-Yalnızca `id`, `name`, `title`, `university`, `department`, `fields` alanları kaydedilir. E-posta, telefon, fotoğraf ve bunların bağlantıları veri nesnesine aktarılmaz.
+`id`, `name`, `title`, `university`, `department`, `fields`
+
+Kaynak türleri ve OpenAlex yazar kimlikleri `record_provenance.json` yan dosyasında tutulur; böylece ikinci üyenin `Academic` constructor sözleşmesi değiştirilmez.
+
+`department` zorunludur. OpenAlex'ten unvan gelmeyebileceği için `title` boş olabilir. `fields` en az bir normalize edilmiş araştırma alanı içermelidir.
+
+
+## Ek araçlar (ağ erişimi olmadan da test edilebilir)
+
+| Araç | Komut | Amaç |
+|---|---|---|
+| Seçici bulucu | `python -m scraper.selector_finder --file kadro.html` | Kadro sayfasından CSS seçici önerir, `University(...)` satırı üretir |
+| Elle içe aktarma | `python -m scraper.pipeline --import-csv dosya.csv` | Unvan/alan ekler, OpenAlex'te olmayan kişiyi ekler |
+| CSV şablonu | `python -m scraper.pipeline --write-import-template` | Doldurulacak şablon |
+| Crawler denetimi | `python -m scraper.pipeline --check-crawler` | Yapılandırılan crawler'ları canlı dener (internet gerekir) |
+| Rapor özeti | `python -m scraper.report_stats` | Üniversite listesi ve istatistikler |
+
+İnternetli makinede izlenecek adımlar: `scraper/ONLINE_RUNBOOK.md`.

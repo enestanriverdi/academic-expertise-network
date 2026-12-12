@@ -14,7 +14,7 @@ import unicodedata
 ALIASES: dict[str, str] = {
     # Yapay zekâ
     "ai": "Artificial Intelligence", "artificial intelligence": "Artificial Intelligence",
-    "yapay zeka": "Artificial Intelligence", "yapay zeka ve makine ogrenmesi": "Machine Learning",
+    "yapay zeka": "Artificial Intelligence",
     "ml": "Machine Learning", "machine learning": "Machine Learning",
     "makine ogrenmesi": "Machine Learning", "makine ogrenimi": "Machine Learning",
     "machine learning algorithms": "Machine Learning",
@@ -75,11 +75,36 @@ ALIASES: dict[str, str] = {
 
 # Her akademisyende bulunan / bilgi taşımayan etiketler elenir
 GENERIC = {"computer science", "bilgisayar bilimleri", "research", "general", "other", "engineering",
-           "science", "technology", "n/a", "none", "unknown"}
+           "science", "technology", "n/a", "none", "unknown",
+           # Bilgi taşımayan, her bölümde bulunabilecek geniş OpenAlex etiketleri
+           "computer science and engineering", "engineering and information technology",
+           "advanced computational techniques and applications",
+           "advanced technologies and applied computing"}
+
+# OpenAlex konu adlarındaki bilinen yazım hataları (anahtar -> doğru etiket)
+TYPO_FIXES: dict[str, str] = {
+    "edcuational technology systems": "Educational Technology Systems",
+}
 
 _SMALL_WORDS = {"and", "of", "in", "for", "the", "to", "on", "with", "a", "an", "vs", "via"}
+# Serbest metinde (web sayfası, CSV hücresi) virgül de ayraçtır. OpenAlex konu adları
+# ("Logic, programming, and type systems") virgül içerdiği için liste girdilerinde
+# virgülden BÖLÜNMEZ; aksi halde "And Type Systems" gibi anlamsız etiketler oluşur.
 _SPLIT_RE = re.compile(r"[;,|\n]+")
-MIN_LEN, MAX_LEN = 2, 60
+_LIST_SPLIT_RE = re.compile(r"[;|\n]+")
+# Tek etikete indirgenmemesi gereken, birden fazla kavram içeren bilinen ifadeler.
+# Otomatik "ve/and" bölme yapılmaz; yalnızca açıkça tanımlanan birleşik ifadeler ayrılır.
+COMPOSITE_ALIASES: dict[str, tuple[str, ...]] = {
+    "yapay zeka ve makine ogrenmesi": (
+        "Artificial Intelligence",
+        "Machine Learning",
+    ),
+    "artificial intelligence and machine learning": (
+        "Artificial Intelligence",
+        "Machine Learning",
+    ),
+}
+MIN_LEN, MAX_LEN = 2, 80
 
 
 def _key(text: str) -> str:
@@ -93,16 +118,30 @@ def _key(text: str) -> str:
 
 
 def _title_case(text: str) -> str:
-    words = re.sub(r"\s+", " ", text.strip()).split(" ")
-    out = []
-    for i, w in enumerate(words):
-        if w.isupper() and len(w) <= 5:               # CNN, SQL, IoT benzeri kısaltmalar
-            out.append(w)
-        elif w.lower() in _SMALL_WORDS and i != 0:
-            out.append(w.lower())
-        else:
-            out.append(w[:1].upper() + w[1:].lower() if "-" not in w else "-".join(p.capitalize() for p in w.split("-")))
-    return " ".join(out)
+    """Tutarlı başlık biçimi (Title Case) üretir; kısaltmaları korur.
+
+    "IoT", "ELM", "CNN" gibi kısaltmalar ve iç büyük harfli sözcükler aynen kalır;
+    "and/of/in..." gibi bağlaçlar küçük, "-" ve "/" ile ayrılan parçalar büyük başlar:
+    "logic, programming, and type systems" -> "Logic, Programming, and Type Systems",
+    "Direction-Of-Arrival" -> "Direction-of-Arrival", "Edge/fog" -> "Edge/Fog".
+    """
+    text = re.sub(r"\s+", " ", text.strip())
+    letters = [c for c in text if c.isalpha()]
+    all_upper = bool(letters) and all(c.isupper() for c in letters)
+    state = {"first": True}
+
+    def fix(match: re.Match) -> str:
+        word = match.group(0)
+        is_first, state["first"] = state["first"], False
+        if any(c.isupper() for c in word[1:]) and not all_upper:   # IoT, ELM, eXtreme
+            return word
+        if word.isupper() and 2 <= len(word) <= 5 and not all_upper:
+            return word
+        if word.lower() in _SMALL_WORDS and not is_first:
+            return word.lower()
+        return word[:1].upper() + word[1:].lower()
+
+    return re.sub(r"[^\W_]+", fix, text)
 
 
 def normalize_field(raw: str) -> str | None:
@@ -114,6 +153,8 @@ def normalize_field(raw: str) -> str | None:
         return None
     if key in ALIASES:
         return ALIASES[key]
+    if key in TYPO_FIXES:
+        return TYPO_FIXES[key]
     # Parantez içi kısaltmayı atıp tekrar dene: "Deep Learning (DL)"
     stripped = _key(re.sub(r"\(.*?\)", "", raw))
     if stripped in ALIASES:
@@ -121,6 +162,15 @@ def normalize_field(raw: str) -> str | None:
     if stripped in GENERIC:
         return None
     return _title_case(re.sub(r"\(.*?\)", "", raw))
+
+
+def split_free_text(values) -> list[str]:
+    """Web sayfasından gelen serbest metin parçalarını virgül/noktalı virgülle ayırır."""
+    parts: list[str] = []
+    for value in values or []:
+        if isinstance(value, str):
+            parts.extend(p.strip() for p in _SPLIT_RE.split(value) if p.strip())
+    return parts
 
 
 def normalize_fields(raw_fields) -> list[str]:
@@ -132,15 +182,20 @@ def normalize_fields(raw_fields) -> list[str]:
         return []
     items: list[str] = []
     if isinstance(raw_fields, str):
-        items = [p for p in _SPLIT_RE.split(raw_fields)]
+        items = [part for part in _SPLIT_RE.split(raw_fields)]
+    elif isinstance(raw_fields, (list, tuple, set)):
+        iterable = sorted(raw_fields) if isinstance(raw_fields, set) else raw_fields
+        for item in iterable:
+            items.extend(_LIST_SPLIT_RE.split(item) if isinstance(item, str) else [])
     else:
-        for item in raw_fields:
-            items.extend(_SPLIT_RE.split(item) if isinstance(item, str) else [])
+        return []
     seen: set[str] = set()
     result: list[str] = []
     for item in items:
-        norm = normalize_field(item)
-        if norm and norm not in seen:
-            seen.add(norm)
-            result.append(norm)
+        parts = COMPOSITE_ALIASES.get(_key(item), (item,))
+        for part in parts:
+            norm = normalize_field(part)
+            if norm and norm not in seen:
+                seen.add(norm)
+                result.append(norm)
     return result

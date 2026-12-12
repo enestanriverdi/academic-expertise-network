@@ -126,9 +126,14 @@ class DepartmentCrawler:
             raise RuntimeError("Selenium kurulu değil: pip install selenium") from exc
         opts = Options()
         opts.add_argument("--headless=new")
+        opts.add_argument("--no-sandbox")
+        opts.add_argument("--disable-dev-shm-usage")
         opts.add_argument(f"--user-agent={USER_AGENT}")
+        # Profil yalnızca metin alanlarını okuyacağı için görselleri indirme.
+        opts.add_experimental_option("prefs", {"profile.managed_default_content_settings.images": 2})
         driver = webdriver.Chrome(options=opts)
         try:
+            driver.set_page_load_timeout(self.timeout)
             driver.get(url)
             time.sleep(wait)
             return driver.page_source
@@ -138,7 +143,14 @@ class DepartmentCrawler:
     def crawl(self, uni: University) -> list[dict]:
         """Üniversitenin bölüm sayfasından kişi listesi çeker; hata olursa [] döner."""
         if not uni.dept_url or not uni.selectors:
-            log.debug("%s: bölüm sayfası/selector yapılandırması yok; web kaynağı atlandı.", uni.name)
+            log.debug("%s: bölüm sayfası/seçici yapılandırması yok; web kaynağı atlandı.", uni.name)
+            return []
+        parsed = urlparse(uni.dept_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            log.warning("%s: geçersiz bölüm sayfası URL'si; atlandı.", uni.name)
+            return []
+        if not uni.selectors.get("card") or not uni.selectors.get("name"):
+            log.warning("%s: card/name CSS seçicileri eksik; atlandı.", uni.name)
             return []
         try:
             if not self.allowed(uni.dept_url):
@@ -147,7 +159,13 @@ class DepartmentCrawler:
             html = self.fetch_dynamic(uni.dept_url) if uni.dynamic else self.fetch_static(uni.dept_url)
             people = parse_people(html, uni.selectors)
             log.info("%s: web sayfasından %d kişi okundu.", uni.name, len(people))
-            time.sleep(self.delay)
+            parsed = urlparse(uni.dept_url)
+            origin = f"{parsed.scheme}://{parsed.netloc}"
+            robots = self._robots.get(origin)
+            crawl_delay = robots.crawl_delay(USER_AGENT) if robots else None
+            if crawl_delay is None and robots:
+                crawl_delay = robots.crawl_delay("*")
+            time.sleep(max(self.delay, float(crawl_delay or 0)))
             return people
         except Exception as exc:                          # tek üniversite tüm akışı durdurmasın
             log.warning("%s: crawler hatası: %s", uni.name, exc)
