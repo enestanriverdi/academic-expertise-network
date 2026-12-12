@@ -1,0 +1,8 @@
+ELLE İÇE AKTARMA RAPORU
+Kabul edilen satır: 0 | Reddedilen: 1 | Uyarı: 0
+
+--- REDDEDİLENLER (1) ---
+Dosya okunamadı (data/manual_import.csv): [Errno 2] No such file or directory: 'data/manual_import.csv'
+
+--- UYARILAR (0) ---
+Yok

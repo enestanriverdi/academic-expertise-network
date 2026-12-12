@@ -1,0 +1,368 @@
+{
+  "checked_universities": 40,
+  "verified_pinned_ids": 32,
+  "resolved_unpinned_ids": 8,
+  "failures": 0,
+  "results": [
+    {
+      "university": "Bursa Teknik Üniversitesi",
+      "openalex_name": "Bursa Technical University",
+      "configured_id": null,
+      "resolved_id": "I192257213",
+      "resolved_display_name": "Bursa Technical University",
+      "status": "resolved_unpinned",
+      "error": null
+    },
+    {
+      "university": "Orta Doğu Teknik Üniversitesi",
+      "openalex_name": "Middle East Technical University",
+      "configured_id": "I201799495",
+      "resolved_id": "I201799495",
+      "resolved_display_name": "Middle East Technical University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Boğaziçi Üniversitesi",
+      "openalex_name": "Boğaziçi University",
+      "configured_id": "I4405392",
+      "resolved_id": "I4405392",
+      "resolved_display_name": "Boğaziçi University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "İstanbul Teknik Üniversitesi",
+      "openalex_name": "Istanbul Technical University",
+      "configured_id": "I48912391",
+      "resolved_id": "I48912391",
+      "resolved_display_name": "Istanbul Technical University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Bilkent Üniversitesi",
+      "openalex_name": "Bilkent University",
+      "configured_id": null,
+      "resolved_id": "I168864056",
+      "resolved_display_name": "Bilkent University",
+      "status": "resolved_unpinned",
+      "error": null
+    },
+    {
+      "university": "Hacettepe Üniversitesi",
+      "openalex_name": "Hacettepe University",
+      "configured_id": "I66514158",
+      "resolved_id": "I66514158",
+      "resolved_display_name": "Hacettepe University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Ege Üniversitesi",
+      "openalex_name": "Ege University",
+      "configured_id": "I41641357",
+      "resolved_id": "I41641357",
+      "resolved_display_name": "Ege University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Koç Üniversitesi",
+      "openalex_name": "Koç University",
+      "configured_id": "I1351752",
+      "resolved_id": "I1351752",
+      "resolved_display_name": "Koç University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Sabancı Üniversitesi",
+      "openalex_name": "Sabancı University",
+      "configured_id": "I134235054",
+      "resolved_id": "I134235054",
+      "resolved_display_name": "Sabancı Üniversitesi",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Yıldız Teknik Üniversitesi",
+      "openalex_name": "Yıldız Technical University",
+      "configured_id": "I4101805",
+      "resolved_id": "I4101805",
+      "resolved_display_name": "Yıldız Technical University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Gebze Teknik Üniversitesi",
+      "openalex_name": "Gebze Technical University",
+      "configured_id": "I109297418",
+      "resolved_id": "I109297418",
+      "resolved_display_name": "Gebze Technical University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "İzmir Yüksek Teknoloji Enstitüsü",
+      "openalex_name": "Izmir Institute of Technology",
+      "configured_id": null,
+      "resolved_id": "I120217413",
+      "resolved_display_name": "Izmir Institute of Technology",
+      "status": "resolved_unpinned",
+      "error": null
+    },
+    {
+      "university": "Marmara Üniversitesi",
+      "openalex_name": "Marmara University",
+      "configured_id": "I74897591",
+      "resolved_id": "I74897591",
+      "resolved_display_name": "Marmara University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Dokuz Eylül Üniversitesi",
+      "openalex_name": "Dokuz Eylül University",
+      "configured_id": "I193615760",
+      "resolved_id": "I193615760",
+      "resolved_display_name": "Dokuz Eylül University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Ankara Üniversitesi",
+      "openalex_name": "Ankara University",
+      "configured_id": "I149218525",
+      "resolved_id": "I149218525",
+      "resolved_display_name": "Ankara University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Gazi Üniversitesi",
+      "openalex_name": "Gazi University",
+      "configured_id": "I95634034",
+      "resolved_id": "I95634034",
+      "resolved_display_name": "Gazi University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Karadeniz Teknik Üniversitesi",
+      "openalex_name": "Karadeniz Technical University",
+      "configured_id": "I162720556",
+      "resolved_id": "I162720556",
+      "resolved_display_name": "Karadeniz Technical University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Atatürk Üniversitesi",
+      "openalex_name": "Atatürk University",
+      "configured_id": "I64134780",
+      "resolved_id": "I64134780",
+      "resolved_display_name": "Atatürk University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Selçuk Üniversitesi",
+      "openalex_name": "Selçuk University",
+      "configured_id": "I137996928",
+      "resolved_id": "I137996928",
+      "resolved_display_name": "Selçuk University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Erciyes Üniversitesi",
+      "openalex_name": "Erciyes University",
+      "configured_id": "I87673952",
+      "resolved_id": "I87673952",
+      "resolved_display_name": "Erciyes University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Fırat Üniversitesi",
+      "openalex_name": "Fırat University",
+      "configured_id": "I143396566",
+      "resolved_id": "I143396566",
+      "resolved_display_name": "Fırat University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Pamukkale Üniversitesi",
+      "openalex_name": "Pamukkale University",
+      "configured_id": "I48843708",
+      "resolved_id": "I48843708",
+      "resolved_display_name": "Pamukkale University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Sakarya Üniversitesi",
+      "openalex_name": "Sakarya University",
+      "configured_id": "I103703290",
+      "resolved_id": "I103703290",
+      "resolved_display_name": "Sakarya University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Kocaeli Üniversitesi",
+      "openalex_name": "Kocaeli University",
+      "configured_id": "I51826884",
+      "resolved_id": "I51826884",
+      "resolved_display_name": "Kocaeli Üniversitesi",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Akdeniz Üniversitesi",
+      "openalex_name": "Akdeniz University",
+      "configured_id": "I197907453",
+      "resolved_id": "I197907453",
+      "resolved_display_name": "Akdeniz University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Çukurova Üniversitesi",
+      "openalex_name": "Çukurova University",
+      "configured_id": "I55931168",
+      "resolved_id": "I55931168",
+      "resolved_display_name": "Cukurova University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Eskişehir Teknik Üniversitesi",
+      "openalex_name": "Eskişehir Technical University",
+      "configured_id": null,
+      "resolved_id": "I4210091955",
+      "resolved_display_name": "Eskisehir Technical University",
+      "status": "resolved_unpinned",
+      "error": null
+    },
+    {
+      "university": "Eskişehir Osmangazi Üniversitesi",
+      "openalex_name": "Eskişehir Osmangazi University",
+      "configured_id": "I51209816",
+      "resolved_id": "I51209816",
+      "resolved_display_name": "Eskişehir Osmangazi University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Anadolu Üniversitesi",
+      "openalex_name": "Anadolu University",
+      "configured_id": "I133743585",
+      "resolved_id": "I133743585",
+      "resolved_display_name": "Anadolu University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Uludağ Üniversitesi",
+      "openalex_name": "Bursa Uludağ University",
+      "configured_id": "I131835042",
+      "resolved_id": "I131835042",
+      "resolved_display_name": "Bursa Uludağ Üni̇versi̇tesi̇",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "TOBB Ekonomi ve Teknoloji Üniversitesi",
+      "openalex_name": "TOBB University of Economics and Technology",
+      "configured_id": null,
+      "resolved_id": "I13236232",
+      "resolved_display_name": "TOBB University of Economics and Technology",
+      "status": "resolved_unpinned",
+      "error": null
+    },
+    {
+      "university": "Başkent Üniversitesi",
+      "openalex_name": "Başkent University",
+      "configured_id": null,
+      "resolved_id": "I188740104",
+      "resolved_display_name": "Başkent University",
+      "status": "resolved_unpinned",
+      "error": null
+    },
+    {
+      "university": "Özyeğin Üniversitesi",
+      "openalex_name": "Özyeğin University",
+      "configured_id": "I44925452",
+      "resolved_id": "I44925452",
+      "resolved_display_name": "Özyeğin University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Atılım Üniversitesi",
+      "openalex_name": "Atılım University",
+      "configured_id": null,
+      "resolved_id": "I45542416",
+      "resolved_display_name": "Atilim University",
+      "status": "resolved_unpinned",
+      "error": null
+    },
+    {
+      "university": "Çankaya Üniversitesi",
+      "openalex_name": "Çankaya University",
+      "configured_id": "I106245021",
+      "resolved_id": "I106245021",
+      "resolved_display_name": "Çankaya University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "İstanbul Üniversitesi-Cerrahpaşa",
+      "openalex_name": "Istanbul University-Cerrahpaşa",
+      "configured_id": "I4210112471",
+      "resolved_id": "I4210112471",
+      "resolved_display_name": "Istanbul University-Cerrahpaşa",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Trakya Üniversitesi",
+      "openalex_name": "Trakya University",
+      "configured_id": "I12387023",
+      "resolved_id": "I12387023",
+      "resolved_display_name": "Trakya University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Abdullah Gül Üniversitesi",
+      "openalex_name": "Abdullah Gül University",
+      "configured_id": "I95293974",
+      "resolved_id": "I95293974",
+      "resolved_display_name": "Abdullah Gül University",
+      "status": "id_match",
+      "error": null
+    },
+    {
+      "university": "Ankara Yıldırım Beyazıt Üniversitesi",
+      "openalex_name": "Ankara Yıldırım Beyazıt University",
+      "configured_id": null,
+      "resolved_id": "I4210150808",
+      "resolved_display_name": "Ankara Yıldırım Beyazıt University",
+      "status": "resolved_unpinned",
+      "error": null
+    },
+    {
+      "university": "Düzce Üniversitesi",
+      "openalex_name": "Düzce University",
+      "configured_id": "I54001450",
+      "resolved_id": "I54001450",
+      "resolved_display_name": "Düzce Üniversitesi",
+      "status": "id_match",
+      "error": null
+    }
+  ]
+}

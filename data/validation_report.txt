@@ -1,8 +1,8 @@
 DOĞRULAMA RAPORU
-Tarih      : 2026-12-11 00:17:05
-Kaynak     : data/academics.json
-Toplam kayıt: 2217 | Geçerli: 2217 | Atlanan: 0 | Uyarı: 0
-Farklı üniversite sayısı: 39
+Tarih       : 2026-12-12 16:31:37
+Kaynak      : data/academics.json
+Toplam satır: 2374 | Geçerli: 2374 | Atlanan satır: 0 | Hata/uyarı: 0/0
+Farklı üniversite sayısı: 40
 
 --- HATALAR (0) ---
 Yok
