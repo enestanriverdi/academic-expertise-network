@@ -51,9 +51,9 @@ python -m unittest discover -v
 
 ## Ekip sorumlulukları ve entegrasyon
 
-- 1. üye: `scraper/`, `models/data_loader.py`, veri dosyaları ve veri katmanı testleri.
-- 2. üye: `models/academic.py`, `models/graph.py`, `builders/graph_factory.py` ve temel graf algoritmaları.
-- 3. üye: `analytics/advanced_queries.py`, `analytics/benchmark.py`, `analytics/visualizer.py`, `ui/`, `main.py`.
+- 1. üye (Mehmet Özay - 22360859062): `scraper/`, `models/data_loader.py`, veri dosyaları ve veri katmanı testleri.
+- 2. üye (Özgür Özcan - 23360859040): `models/academic.py`, `models/graph.py`, `builders/graph_factory.py` ve temel graf algoritmaları.
+- 3. üye (Enes Tanrıverdi - 24360859046): `analytics/advanced_queries.py`, `analytics/benchmark.py`, `analytics/visualizer.py`, `ui/`, `main.py`.
 
 Arşivde 2. üyenin graf çekirdeği henüz bulunmadığından `main.py` içindeki `_DefaultGraph` yalnızca geçici geliştirme yedeğidir. Gerçek entegrasyonda 2. üyenin `GraphFactory` sınıfı kullanılmalıdır.
 
