@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import inspect
 import sys
-from collections import deque
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
@@ -23,6 +22,17 @@ from analytics.advanced_queries import (
     recommend_advisors,
 )
 from analytics.benchmark import run_scaling_benchmark, run_single_benchmark
+from analytics.core_queries import (
+    bfs_shortest_path,
+    component_summary,
+    connected_components,
+    find_academics_by_field,
+    find_academics_by_university,
+    get_fields_of_academic,
+    top_academics_by_degree,
+    top_fields_by_degree,
+    top_similar_academics,
+)
 from main import _build_graphs, _load_academics
 
 app = FastAPI(title="Academic Expertise Network API", version="1.0.0")
@@ -128,114 +138,107 @@ def overview() -> dict[str, Any]:
 @app.get("/api/queries/basic")
 def basic_query(mode: str = "field", value: str = "") -> dict[str, Any]:
     if mode == "field":
-        neighbors = af_graph.get_neighbors(value)
-        matched = [_ac_to_dict(ac_by_id[nid]) for nid in neighbors if nid in ac_by_id]
+        try:
+            bulunanlar = find_academics_by_field(af_graph, ac_by_id, value)
+        except ValueError:
+            bulunanlar = []
+        matched = []
+        for ac in bulunanlar:
+            matched.append(_ac_to_dict(ac))
         return {"mode": mode, "query": value, "results": matched}
     if mode == "academic":
-        ac = ac_by_id.get(value)
-        return {"mode": mode, "query": value, "results": [_ac_to_dict(ac)] if ac else []}
-    matched = [_ac_to_dict(ac) for ac in academics if ac.university == value]
+        # Sadece akademisyen id'si kabul ediliyor, alan adı verilirse boş döner
+        if value not in ac_by_id:
+            return {"mode": mode, "query": value, "results": []}
+        sonuc = _ac_to_dict(ac_by_id[value])
+        sonuc["fields"] = get_fields_of_academic(af_graph, value)
+        return {"mode": mode, "query": value, "results": [sonuc]}
+    try:
+        bulunanlar = find_academics_by_university(academics, value)
+    except ValueError:
+        bulunanlar = []
+    matched = []
+    for ac in bulunanlar:
+        matched.append(_ac_to_dict(ac))
     return {"mode": mode, "query": value, "results": matched}
 
 
 @app.get("/api/queries/shortest-path")
 def shortest_path(start_id: str, end_id: str) -> dict[str, Any]:
-    if start_id not in ac_by_id or end_id not in ac_by_id:
+    try:
+        path = bfs_shortest_path(af_graph, start_id, end_id)
+    except ValueError:
+        path = None
+    if path is None:
         return {"found": False, "steps": [], "hops": 0}
-    visited = {start_id}
-    queue: deque[list[str]] = deque([[start_id]])
-    while queue:
-        path = queue.popleft()
-        if path[-1] == end_id:
-            steps = [
-                {
-                    "id": node,
-                    "label": _ac_to_dict(ac_by_id[node])["full_name"] if node in ac_by_id else node,
-                    "type": "academic" if node in ac_by_id else "field",
-                }
-                for node in path
-            ]
-            return {"found": True, "steps": steps, "hops": len(path) - 1}
-        for nxt in af_graph.get_neighbors(path[-1]):
-            if nxt not in visited:
-                visited.add(nxt)
-                queue.append(path + [nxt])
-    return {"found": False, "steps": [], "hops": 0}
+    steps = []
+    for node in path:
+        if node in ac_by_id:
+            steps.append({"id": node, "label": _ac_to_dict(ac_by_id[node])["full_name"], "type": "academic"})
+        else:
+            steps.append({"id": node, "label": node, "type": "field"})
+    return {"found": True, "steps": steps, "hops": len(path) - 1}
 
 
 @app.get("/api/queries/centrality")
 def centrality(top_n: int = Query(10, ge=1, le=50)) -> dict[str, Any]:
-    top_academics = sorted(
-        [
+    top_academics = []
+    for ac, degree in top_academics_by_degree(af_graph, academics, top_n):
+        top_academics.append(
             {
                 "id": ac.id,
                 "full_name": f"{ac.title} {ac.name}".strip(),
                 "university": ac.university,
-                "degree": af_graph.degree(ac.id),
+                "degree": degree,
             }
-            for ac in academics
-        ],
-        key=lambda x: -x["degree"],
-    )[:top_n]
-    top_fields = sorted(
-        [{"field": f, "degree": af_graph.degree(f)} for f in all_fields],
-        key=lambda x: -x["degree"],
-    )[:top_n]
+        )
+    top_fields = []
+    for field, degree in top_fields_by_degree(af_graph, all_fields, top_n):
+        top_fields.append({"field": field, "degree": degree})
     return {"top_academics": top_academics, "top_fields": top_fields}
 
 
 @app.get("/api/queries/components")
-def connected_components() -> dict[str, Any]:
-    visited: set[str] = set()
-    comps: list[list[dict[str, str]]] = []
-    for node in sim_graph.nodes():
-        if node not in visited:
-            comp_nodes: list[str] = []
-            q: deque[str] = deque([node])
-            visited.add(node)
-            while q:
-                curr = q.popleft()
-                comp_nodes.append(curr)
-                for nxt in sim_graph.get_neighbors(curr):
-                    if nxt not in visited:
-                        visited.add(nxt)
-                        q.append(nxt)
-            comps.append(
-                [
+def components() -> dict[str, Any]:
+    comps = []
+    for component in connected_components(sim_graph):
+        uyeler = []
+        for nid in component:
+            if nid in ac_by_id:
+                uyeler.append(
                     {
                         "id": nid,
-                        "full_name": _ac_to_dict(ac_by_id[nid])["full_name"] if nid in ac_by_id else nid,
-                        "university": ac_by_id[nid].university if nid in ac_by_id else "",
+                        "full_name": _ac_to_dict(ac_by_id[nid])["full_name"],
+                        "university": ac_by_id[nid].university,
                     }
-                    for nid in comp_nodes
-                ]
-            )
-    comps.sort(key=len, reverse=True)
-    return {"count": len(comps), "components": comps}
+                )
+            else:
+                uyeler.append({"id": nid, "full_name": nid, "university": ""})
+        comps.append(uyeler)
+    ozet = component_summary(sim_graph)
+    return {
+        "count": len(comps),
+        "largest_size": ozet["largest_size"],
+        "isolated_count": ozet["isolated_count"],
+        "components": comps,
+    }
 
 
 @app.get("/api/queries/similar-academics")
 def similar_academics(academic_id: str, top_n: int = 8) -> dict[str, Any]:
-    target = ac_by_id.get(academic_id)
-    if not target:
+    try:
+        benzerler = top_similar_academics(sim_graph, academic_id, top_n, academics_by_id=ac_by_id)
+    except ValueError:
         return {"results": []}
-    target_fields = set(target.fields)
-    scored = []
-    for ac in academics:
-        if ac.id == academic_id:
-            continue
-        other_fields = set(ac.fields)
-        sim = compute_jaccard_similarity(target_fields, other_fields)
-        if sim > 0:
-            scored.append(
-                {
-                    **_ac_to_dict(ac),
-                    "similarity": round(sim, 4),
-                    "shared_fields": sorted(list(target_fields & other_fields)),
-                }
-            )
-    scored.sort(key=lambda x: -x["similarity"])
-    return {"results": scored[:top_n]}
+    target_fields = set(ac_by_id[academic_id].fields)
+    results = []
+    for other_id, sim in benzerler:
+        other = ac_by_id[other_id]
+        sonuc = _ac_to_dict(other)
+        sonuc["similarity"] = round(sim, 4)
+        sonuc["shared_fields"] = sorted(target_fields & set(other.fields))
+        results.append(sonuc)
+    return {"results": results}
 
 
 @app.get("/api/queries/university-top-fields")
