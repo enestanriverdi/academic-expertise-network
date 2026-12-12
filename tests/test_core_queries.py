@@ -208,6 +208,14 @@ class TestQuery5Similar(unittest.TestCase):
         self.assertAlmostEqual(result[1][1], 1 / 3)
         self.assertAlmostEqual(result[2][1], 1 / 3)
 
+    def test_tie_sorted_by_name(self):
+        # AC_2 (Mehmet Kaya) ve AC_4 (Can Demir) ikisi de 1/3 -> isme göre Can önce gelir
+        academics_by_id = index_by_id(make_academics())
+        result = top_similar_academics(self.sim_graph, "AC_1", academics_by_id=academics_by_id)
+        self.assertEqual(result[0][0], "AC_3")
+        self.assertEqual(result[1][0], "AC_4")
+        self.assertEqual(result[2][0], "AC_2")
+
     def test_top_n_limits_result(self):
         self.assertEqual(len(top_similar_academics(self.sim_graph, "AC_1", top_n=1)), 1)
 
