@@ -18,7 +18,6 @@ from analytics.advanced_queries import (
 )
 from analytics.core_queries import (
     bfs_shortest_path,
-    component_summary,
     connected_components,
     find_academics_by_field,
     find_academics_by_university,
@@ -230,12 +229,14 @@ class AcademicCLI:
 
     def _handle_query_4(self) -> None:
         print("\n--- Sorgu 4: Bağlantılı Bileşenler (Akademisyen Benzerlik Grafı) ---")
-        summary = component_summary(self.similarity_graph)
         components = connected_components(self.similarity_graph)
+        largest_size = 0
+        if components:
+            largest_size = len(components[0])
 
-        print(f"\nToplam Bağlantılı Bileşen Sayısı : {summary['count']}")
-        print(f"Birbirinden Kopuk Grup Var mı?  : {'Evet' if summary['count'] > 1 else 'Hayır'}")
-        print(f"En Büyük Bileşenin Kişi Sayısı  : {summary['largest_size']}")
+        print(f"\nToplam Bağlantılı Bileşen Sayısı : {len(components)}")
+        print(f"Birbirinden Kopuk Grup Var mı?  : {'Evet' if len(components) > 1 else 'Hayır'}")
+        print(f"En Büyük Bileşenin Kişi Sayısı  : {largest_size}")
         for idx, comp in enumerate(components[:5], 1):
             sample_names = ", ".join(self.id_to_name.get(nid, nid) for nid in comp[:3])
             print(f"  Bileşen #{idx}: {len(comp)} kişi (Örn: {sample_names})")
