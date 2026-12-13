@@ -5,18 +5,27 @@ Sorumlu: 3. Üye (feature/analytics-ui)
 
 from __future__ import annotations
 
-from collections import deque
 from typing import Callable, Sequence
 
 from analytics.advanced_queries import (
     AcademicProtocol,
     GraphProtocol,
-    compute_jaccard_similarity,
     get_inter_university_collaborations,
     get_rare_fields,
     get_similar_universities,
     get_university_top_fields,
     recommend_advisors,
+)
+from analytics.core_queries import (
+    bfs_shortest_path,
+    connected_components,
+    find_academics_by_field,
+    find_academics_by_university,
+    get_fields_of_academic,
+    index_by_id,
+    top_academics_by_degree,
+    top_fields_by_degree,
+    top_similar_academics,
 )
 from analytics.benchmark import (
     format_benchmark_table,
@@ -39,7 +48,7 @@ class AcademicCLI:
         similarity_fn: Callable[[set[str], set[str]], float] | None = None,
     ) -> None:
         self.academics = list(academics)
-        self.ac_by_id = {ac.id: ac for ac in self.academics}
+        self.ac_by_id = index_by_id(self.academics)
         self.id_to_name = {ac.id: f"{ac.title} {ac.name}".strip() for ac in self.academics}
 
         self.academic_field_graph = academic_field_graph
@@ -158,22 +167,22 @@ class AcademicCLI:
 
         if sub == "a":
             field = self._find_field(input("Çalışma alanı adı: "))
-            neighbors = self.academic_field_graph.get_neighbors(field)
-            matched = [self.ac_by_id[nid] for nid in neighbors if nid in self.ac_by_id]
+            matched = find_academics_by_field(self.academic_field_graph, self.ac_by_id, field)
             print(f"\n'{field}' alanında çalışan {len(matched)} akademisyen:")
-            for ac in sorted(matched, key=lambda x: x.name):
+            for ac in matched:
                 print(f"  - {ac.title} {ac.name} ({ac.university})")
 
         elif sub == "b":
             ac = self._find_academic(input("Akademisyen adı veya ID: "))
             print(f"\n{ac.title} {ac.name} ({ac.university} - {ac.department}):")
-            print(f"  Çalışma Alanları: {', '.join(sorted(ac.fields))}")
+            fields = get_fields_of_academic(self.academic_field_graph, ac.id)
+            print(f"  Çalışma Alanları: {', '.join(fields)}")
 
         elif sub == "c":
             uni = self._find_university(input("Üniversite adı: "))
-            matched = [ac for ac in self.academics if ac.university == uni]
+            matched = find_academics_by_university(self.academics, uni)
             print(f"\n'{uni}' bünyesindeki {len(matched)} akademisyen:")
-            for ac in sorted(matched, key=lambda x: x.name):
+            for ac in matched:
                 print(f"  - {ac.title} {ac.name} | Alanlar: {', '.join(sorted(ac.fields))}")
         else:
             print("[Uyarı] Geçersiz alt seçim. Lütfen 'a', 'b' veya 'c' girin.")
@@ -188,20 +197,7 @@ class AcademicCLI:
             return
 
         # Akademisyen-Alan grafı üzerinde BFS
-        visited = {ac_start.id}
-        queue: deque[list[str]] = deque([[ac_start.id]])
-        found_path: list[str] | None = None
-
-        while queue:
-            path = queue.popleft()
-            current = path[-1]
-            if current == ac_end.id:
-                found_path = path
-                break
-            for neighbor in self.academic_field_graph.get_neighbors(current):
-                if neighbor not in visited:
-                    visited.add(neighbor)
-                    queue.append(path + [neighbor])
+        found_path = bfs_shortest_path(self.academic_field_graph, ac_start.id, ac_end.id)
 
         if not found_path:
             print(f"\n{ac_start.name} ile {ac_end.name} arasında bağlantı yolu bulunamadı.")
@@ -215,47 +211,28 @@ class AcademicCLI:
         print("\n--- Sorgu 3: Merkezi Düğümler (Derece / Degree) ---")
         top_n = self._read_positive_int("Kaç kayıt listelensin? [Varsayılan: 5]: ", 5)
 
-        ac_degrees = [
-            (ac, self.academic_field_graph.degree(ac.id)) for ac in self.academics
-        ]
-        ac_degrees.sort(key=lambda x: (-x[1], x[0].name))
+        ac_degrees = top_academics_by_degree(self.academic_field_graph, self.academics, top_n)
 
-        all_fields = sorted({f for ac in self.academics for f in ac.fields})
-        field_degrees = [
-            (f, self.academic_field_graph.degree(f)) for f in all_fields
-        ]
-        field_degrees.sort(key=lambda x: (-x[1], x[0]))
+        all_fields = set()
+        for ac in self.academics:
+            for field in ac.fields:
+                all_fields.add(field)
+        field_degrees = top_fields_by_degree(self.academic_field_graph, all_fields, top_n)
 
         print(f"\nEn Çok Alanda Çalışan İlk {top_n} Akademisyen:")
-        for idx, (ac, deg) in enumerate(ac_degrees[:top_n], 1):
+        for idx, (ac, deg) in enumerate(ac_degrees, 1):
             print(f"  {idx}. {ac.title} {ac.name} ({ac.university}) -> {deg} alan")
 
         print(f"\nEn Popüler İlk {top_n} Çalışma Alanı:")
-        for idx, (field, deg) in enumerate(field_degrees[:top_n], 1):
+        for idx, (field, deg) in enumerate(field_degrees, 1):
             print(f"  {idx}. {field} -> {deg} akademisyen")
 
     def _handle_query_4(self) -> None:
         print("\n--- Sorgu 4: Bağlantılı Bileşenler (Akademisyen Benzerlik Grafı) ---")
-        nodes = list(self.similarity_graph.nodes())
-        visited: set[str] = set()
-        components: list[list[str]] = []
-
-        for node in nodes:
-            if node not in visited:
-                comp: list[str] = []
-                queue: deque[str] = deque([node])
-                visited.add(node)
-                while queue:
-                    curr = queue.popleft()
-                    comp.append(curr)
-                    for nxt in self.similarity_graph.get_neighbors(curr):
-                        if nxt not in visited:
-                            visited.add(nxt)
-                            queue.append(nxt)
-                components.append(comp)
-
-        components.sort(key=len, reverse=True)
-        largest_size = len(components[0]) if components else 0
+        components = connected_components(self.similarity_graph)
+        largest_size = 0
+        if components:
+            largest_size = len(components[0])
 
         print(f"\nToplam Bağlantılı Bileşen Sayısı : {len(components)}")
         print(f"Birbirinden Kopuk Grup Var mı?  : {'Evet' if len(components) > 1 else 'Hayır'}")
@@ -267,17 +244,13 @@ class AcademicCLI:
     def _handle_query_5(self) -> None:
         print("\n--- Sorgu 5: En Benzer 5 Akademisyen (Jaccard) ---")
         target = self._find_academic(input("Referans akademisyen (Ad veya ID): "))
-        neighbors = self.similarity_graph.get_neighbors(target.id)
+        similar = top_similar_academics(
+            self.similarity_graph, target.id, 5, academics_by_id=self.ac_by_id
+        )
 
-        scored = []
-        for nid, weight in neighbors.items():
-            if nid in self.ac_by_id:
-                other = self.ac_by_id[nid]
-                score = float(weight) if weight > 0 else compute_jaccard_similarity(target.fields, other.fields)
-                scored.append((other, score))
-
-        scored.sort(key=lambda x: (-x[1], x[0].name))
-        top_5 = scored[:5]
+        top_5 = []
+        for other_id, score in similar:
+            top_5.append((self.ac_by_id[other_id], score))
 
         if not top_5:
             print(f"\n{target.name} ile ortak çalışma alanı paylaşan başka akademisyen bulunamadı.")

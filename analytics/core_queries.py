@@ -176,7 +176,8 @@ def component_summary(graph: Graph) -> dict:
 
 # Sorgu 5
 
-def top_similar_academics(sim_graph: Graph, academic_id: str, top_n: int = 5) -> list[tuple[str, float]]:
+def top_similar_academics(sim_graph: Graph, academic_id: str, top_n: int = 5,
+                          academics_by_id: dict[str, Academic] | None = None) -> list[tuple[str, float]]:
     """Benzerlik grafındaki komşuları Jaccard skoruna göre sıralar."""
     if not sim_graph.has_node(academic_id):
         raise ValueError(f"'{academic_id}' id'li akademisyen bulunamadı.")
@@ -188,5 +189,10 @@ def top_similar_academics(sim_graph: Graph, academic_id: str, top_n: int = 5) ->
     neighbors = sim_graph.get_neighbors(academic_id)
     for other_id in neighbors:
         scores.append((other_id, neighbors[other_id]))
-    scores.sort(key=lambda item: (-item[1], item[0]))
+
+    # Eşit skorda kullanıcı isim gördüğü için isme, isim de aynıysa id'ye göre sıralıyoruz
+    if academics_by_id is None:
+        scores.sort(key=lambda item: (-item[1], item[0]))
+    else:
+        scores.sort(key=lambda item: (-item[1], academics_by_id[item[0]].name, item[0]))
     return scores[:top_n]

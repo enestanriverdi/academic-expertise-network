@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import inspect
 import sys
-from collections import deque
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
@@ -23,6 +22,24 @@ from analytics.advanced_queries import (
     recommend_advisors,
 )
 from analytics.benchmark import run_scaling_benchmark, run_single_benchmark
+from analytics.bonus_analytics import (
+    DEFAULT_HIERARCHY,
+    FieldHierarchy,
+    analyze_communities,
+    cross_university_summary,
+    detect_communities,
+)
+from analytics.core_queries import (
+    bfs_shortest_path,
+    component_summary,
+    connected_components,
+    find_academics_by_field,
+    find_academics_by_university,
+    get_fields_of_academic,
+    top_academics_by_degree,
+    top_fields_by_degree,
+    top_similar_academics,
+)
 from main import _build_graphs, _load_academics
 
 app = FastAPI(title="Academic Expertise Network API", version="1.0.0")
@@ -40,6 +57,10 @@ af_graph, sim_graph, field_graph, uni_field_graph = _build_graphs(academics)
 ac_by_id = {ac.id: ac for ac in academics}
 all_universities = sorted({ac.university for ac in academics if ac.university})
 all_fields = sorted({f for ac in academics for f in ac.fields})
+
+# Danışman önerisinde Jaccard yerine alan hiyerarşisi kullanılır (Bonus 4)
+hierarchy = FieldHierarchy(DEFAULT_HIERARCHY)
+advisor_mode = "hierarchy"
 
 
 def _serialize(obj: Any) -> Any:
@@ -76,6 +97,7 @@ def _call_smart(fn: Any, **kwargs: Any) -> Any:
         "academic_field_graph": af_graph,
         "graph": af_graph,
         "sim_graph": sim_graph,
+        "academic_similarity_graph": sim_graph,
         "similarity_graph": sim_graph,
         "field_graph": field_graph,
         "uni_field_graph": uni_field_graph,
@@ -90,6 +112,8 @@ def _call_smart(fn: Any, **kwargs: Any) -> Any:
         "student_fields": "fields",
         "interests": "fields",
         "limit": "top_n",
+        "top_k": "top_n",
+        "max_universities": "max_count",
         "k": "top_n",
         "n": "top_n",
         "max_academics": "max_count",
@@ -128,126 +152,144 @@ def overview() -> dict[str, Any]:
 @app.get("/api/queries/basic")
 def basic_query(mode: str = "field", value: str = "") -> dict[str, Any]:
     if mode == "field":
-        neighbors = af_graph.get_neighbors(value)
-        matched = [_ac_to_dict(ac_by_id[nid]) for nid in neighbors if nid in ac_by_id]
+        try:
+            found = find_academics_by_field(af_graph, ac_by_id, value)
+        except ValueError:
+            found = []
+        matched = []
+        for ac in found:
+            matched.append(_ac_to_dict(ac))
         return {"mode": mode, "query": value, "results": matched}
     if mode == "academic":
-        ac = ac_by_id.get(value)
-        return {"mode": mode, "query": value, "results": [_ac_to_dict(ac)] if ac else []}
-    matched = [_ac_to_dict(ac) for ac in academics if ac.university == value]
+        # Sadece akademisyen id'si kabul ediliyor, alan adı verilirse boş döner
+        if value not in ac_by_id:
+            return {"mode": mode, "query": value, "results": []}
+        result = _ac_to_dict(ac_by_id[value])
+        result["fields"] = get_fields_of_academic(af_graph, value)
+        return {"mode": mode, "query": value, "results": [result]}
+    try:
+        found = find_academics_by_university(academics, value)
+    except ValueError:
+        found = []
+    matched = []
+    for ac in found:
+        matched.append(_ac_to_dict(ac))
     return {"mode": mode, "query": value, "results": matched}
 
 
 @app.get("/api/queries/shortest-path")
 def shortest_path(start_id: str, end_id: str) -> dict[str, Any]:
+    # Arayüz sadece iki akademisyen arasındaki yolu soruyor
     if start_id not in ac_by_id or end_id not in ac_by_id:
         return {"found": False, "steps": [], "hops": 0}
-    visited = {start_id}
-    queue: deque[list[str]] = deque([[start_id]])
-    while queue:
-        path = queue.popleft()
-        if path[-1] == end_id:
-            steps = [
-                {
-                    "id": node,
-                    "label": _ac_to_dict(ac_by_id[node])["full_name"] if node in ac_by_id else node,
-                    "type": "academic" if node in ac_by_id else "field",
-                }
-                for node in path
-            ]
-            return {"found": True, "steps": steps, "hops": len(path) - 1}
-        for nxt in af_graph.get_neighbors(path[-1]):
-            if nxt not in visited:
-                visited.add(nxt)
-                queue.append(path + [nxt])
-    return {"found": False, "steps": [], "hops": 0}
+    try:
+        path = bfs_shortest_path(af_graph, start_id, end_id)
+    except ValueError:
+        path = None
+    if path is None:
+        return {"found": False, "steps": [], "hops": 0}
+    steps = []
+    for node in path:
+        if node in ac_by_id:
+            steps.append({"id": node, "label": _ac_to_dict(ac_by_id[node])["full_name"], "type": "academic"})
+        else:
+            steps.append({"id": node, "label": node, "type": "field"})
+    return {"found": True, "steps": steps, "hops": len(path) - 1}
 
 
 @app.get("/api/queries/centrality")
 def centrality(top_n: int = Query(10, ge=1, le=50)) -> dict[str, Any]:
-    top_academics = sorted(
-        [
+    top_academics = []
+    for ac, degree in top_academics_by_degree(af_graph, academics, top_n):
+        top_academics.append(
             {
                 "id": ac.id,
                 "full_name": f"{ac.title} {ac.name}".strip(),
                 "university": ac.university,
-                "degree": af_graph.degree(ac.id),
+                "degree": degree,
             }
-            for ac in academics
-        ],
-        key=lambda x: -x["degree"],
-    )[:top_n]
-    top_fields = sorted(
-        [{"field": f, "degree": af_graph.degree(f)} for f in all_fields],
-        key=lambda x: -x["degree"],
-    )[:top_n]
+        )
+    top_fields = []
+    for field, degree in top_fields_by_degree(af_graph, all_fields, top_n):
+        top_fields.append({"field": field, "degree": degree})
     return {"top_academics": top_academics, "top_fields": top_fields}
 
 
 @app.get("/api/queries/components")
-def connected_components() -> dict[str, Any]:
-    visited: set[str] = set()
-    comps: list[list[dict[str, str]]] = []
-    for node in sim_graph.nodes():
-        if node not in visited:
-            comp_nodes: list[str] = []
-            q: deque[str] = deque([node])
-            visited.add(node)
-            while q:
-                curr = q.popleft()
-                comp_nodes.append(curr)
-                for nxt in sim_graph.get_neighbors(curr):
-                    if nxt not in visited:
-                        visited.add(nxt)
-                        q.append(nxt)
-            comps.append(
-                [
+def components() -> dict[str, Any]:
+    comps = []
+    for component in connected_components(sim_graph):
+        members = []
+        for nid in component:
+            if nid in ac_by_id:
+                members.append(
                     {
                         "id": nid,
-                        "full_name": _ac_to_dict(ac_by_id[nid])["full_name"] if nid in ac_by_id else nid,
-                        "university": ac_by_id[nid].university if nid in ac_by_id else "",
+                        "full_name": _ac_to_dict(ac_by_id[nid])["full_name"],
+                        "university": ac_by_id[nid].university,
                     }
-                    for nid in comp_nodes
-                ]
-            )
-    comps.sort(key=len, reverse=True)
-    return {"count": len(comps), "components": comps}
+                )
+            else:
+                members.append({"id": nid, "full_name": nid, "university": ""})
+        comps.append(members)
+    summary = component_summary(sim_graph)
+    return {
+        "count": len(comps),
+        "largest_size": summary["largest_size"],
+        "isolated_count": summary["isolated_count"],
+        "components": comps,
+    }
 
 
 @app.get("/api/queries/similar-academics")
 def similar_academics(academic_id: str, top_n: int = 8) -> dict[str, Any]:
-    target = ac_by_id.get(academic_id)
-    if not target:
+    try:
+        similar = top_similar_academics(sim_graph, academic_id, top_n, academics_by_id=ac_by_id)
+    except ValueError:
         return {"results": []}
-    target_fields = set(target.fields)
-    scored = []
-    for ac in academics:
-        if ac.id == academic_id:
-            continue
-        other_fields = set(ac.fields)
-        sim = compute_jaccard_similarity(target_fields, other_fields)
-        if sim > 0:
-            scored.append(
-                {
-                    **_ac_to_dict(ac),
-                    "similarity": round(sim, 4),
-                    "shared_fields": sorted(list(target_fields & other_fields)),
-                }
-            )
-    scored.sort(key=lambda x: -x["similarity"])
-    return {"results": scored[:top_n]}
+    target_fields = set(ac_by_id[academic_id].fields)
+    results = []
+    for other_id, sim in similar:
+        other = ac_by_id[other_id]
+        result = _ac_to_dict(other)
+        result["similarity"] = round(sim, 4)
+        result["shared_fields"] = sorted(target_fields & set(other.fields))
+        results.append(result)
+    return {"results": results}
 
 
 @app.get("/api/queries/university-top-fields")
-def uni_top_fields(university: str, top_n: int = 10) -> dict[str, Any]:
-    res = _call_smart(get_university_top_fields, university=university, top_n=top_n)
-    return {"university": university, "results": res}
+def uni_top_fields(university: str, top_n: int = Query(10, ge=1, le=50)) -> dict[str, Any]:
+    try:
+        top_fields = get_university_top_fields(uni_field_graph, academics, university_name=university, top_k=top_n)
+    except ValueError:
+        return {"university": university, "results": []}
+    # Fonksiyon {üniversite: [(alan, sayı)]} döndürüyor, Next.js ise düz liste bekliyor
+    results = []
+    for field_list in top_fields.values():
+        for field_name, count in field_list:
+            results.append({"field": field_name, "count": count})
+    return {"university": university, "results": results}
 
 
 @app.get("/api/queries/similar-universities")
-def sim_universities(university: str, top_n: int = 10) -> dict[str, Any]:
-    res = _call_smart(get_similar_universities, university=university, top_n=top_n)
-    return {"university": university, "results": res}
+def sim_universities(university: str, top_n: int = Query(10, ge=1, le=50)) -> dict[str, Any]:
+    # Fonksiyon tüm üniversite çiftlerini veriyor, seçilen üniversitenin geçtiği çiftleri alıyoruz
+    pair_count = len(all_universities) * len(all_universities)
+    pairs = get_similar_universities(uni_field_graph, academics, top_k=pair_count)
+    target = university.strip().lower()
+    results = []
+    for uni_a, uni_b, similarity, shared_fields in pairs:
+        if uni_a.lower() == target:
+            other = uni_b
+        elif uni_b.lower() == target:
+            other = uni_a
+        else:
+            continue
+        results.append({"university": other, "similarity": similarity, "shared_fields": shared_fields})
+        if len(results) == top_n:
+            break
+    return {"university": university, "results": results}
 
 
 @app.get("/api/queries/collaborations")
@@ -262,11 +304,61 @@ def rare_fields(max_count: int = 2) -> dict[str, Any]:
     return {"results": res}
 
 
+def _parse_fields(text: str) -> set[str]:
+    """Virgülle ayrılmış alanları okur. Adında virgül olan alanlar bölünmesin diye
+    parçalar, bilinen bir alan adı oluşana kadar birleştirilir."""
+    known_fields = set(all_fields)
+    pieces = []
+    for piece in text.split(","):
+        if piece.strip():
+            pieces.append(piece.strip())
+
+    field_set = set()
+    i = 0
+    while i < len(pieces):
+        # En uzun birleşimden başlayıp bilinen bir alan adı arıyoruz
+        found_end = i
+        for end in range(len(pieces) - 1, i, -1):
+            if ", ".join(pieces[i:end + 1]) in known_fields:
+                found_end = end
+                break
+        field_set.add(", ".join(pieces[i:found_end + 1]))
+        i = found_end + 1
+    return field_set
+
+
+def _matched_fields(academic_fields: set[str], query_fields: set[str]) -> list[str]:
+    """Hocanın, sorgu alanlarından biriyle aynı ya da hiyerarşide ilişkili alanları."""
+    query_lower = set()
+    for query_field in query_fields:
+        query_lower.add(query_field.lower())
+    matched = []
+    for field_name in academic_fields:
+        if field_name.lower() in query_lower:
+            matched.append(field_name)
+            continue
+        for query_field in query_fields:
+            if hierarchy.match_score(query_field, field_name) > 0:
+                matched.append(field_name)
+                break
+    return sorted(matched)
+
+
 @app.get("/api/queries/recommend-advisors")
-def advisors(fields: str = "", top_n: int = 10) -> dict[str, Any]:
-    field_set = {f.strip() for f in fields.split(",") if f.strip()}
-    res = _call_smart(recommend_advisors, fields=field_set, top_n=top_n)
-    return {"query_fields": sorted(list(field_set)), "results": res}
+def advisors(fields: str = "", top_n: int = Query(10, ge=1, le=50)) -> dict[str, Any]:
+    field_set = _parse_fields(fields)
+    recommendations = recommend_advisors(
+        academics, field_set, top_k=top_n, similarity_fn=hierarchy.hierarchical_similarity
+    )
+    # Next.js her öneride academic, score ve matched_fields alanlarını okuyor
+    results = []
+    for ac, score in recommendations:
+        results.append({
+            "academic": _ac_to_dict(ac),
+            "score": score,
+            "matched_fields": _matched_fields(ac.fields, field_set),
+        })
+    return {"query_fields": sorted(list(field_set)), "mode": advisor_mode, "results": results}
 
 
 @app.get("/api/network")
@@ -303,3 +395,23 @@ def benchmark(mode: str = "single") -> dict[str, Any]:
         return {"mode": "scaling", "results": res}
     res = _call_smart(run_single_benchmark)
     return {"mode": "single", "results": res}
+
+
+# Topluluk tespiti yavaş olduğu için ilk istekte bir kez hesaplanıp burada saklanır
+community_reports = None
+
+
+@app.get("/api/bonus/communities")
+def communities(min_size: int = Query(3, ge=1)) -> dict[str, Any]:
+    global community_reports
+    if community_reports is None:
+        found = detect_communities(sim_graph)
+        community_reports = analyze_communities(found, ac_by_id, min_size=1)
+
+    selected = []
+    report_dicts = []
+    for report in community_reports:
+        if report.size >= min_size:
+            selected.append(report)
+            report_dicts.append(asdict(report))
+    return {"summary": cross_university_summary(selected), "communities": report_dicts}

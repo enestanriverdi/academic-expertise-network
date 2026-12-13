@@ -41,6 +41,9 @@ class _DefaultGraph:
     def nodes(self) -> list[str]:
         return list(self._adj.keys())
 
+    def has_node(self, node: str) -> bool:
+        return node in self._adj
+
     def get_neighbors(self, node: str) -> dict[str, float]:
         return dict(self._adj.get(node, {}))
 
