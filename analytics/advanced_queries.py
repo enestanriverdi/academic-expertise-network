@@ -245,7 +245,10 @@ def get_inter_university_collaborations(
                     shared = sorted(ac_a.fields & ac_b.fields)
                     collaborations.append((ac_a, ac_b, round(score, 4), shared))
 
-    collaborations.sort(key=lambda item: (-item[2], item[0].name.lower(), item[1].name.lower()))
+    # Benzerlik skoru eşit olan çiftlerde ortak alan sayısı fazla olanı öne al
+    collaborations.sort(
+        key=lambda item: (-item[2], -len(item[3]), item[0].name.lower(), item[1].name.lower())
+    )
     return collaborations[:top_k]
 
 
