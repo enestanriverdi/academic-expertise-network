@@ -1,6 +1,6 @@
 DOĞRULAMA RAPORU
-Tarih       : 2026-12-12 16:31:37
-Kaynak      : data/academics.json
+Tarih       : 2026-12-14 00:56:12
+Kaynak      : data\academics.json
 Toplam satır: 2374 | Geçerli: 2374 | Atlanan satır: 0 | Hata/uyarı: 0/0
 Farklı üniversite sayısı: 40
 
